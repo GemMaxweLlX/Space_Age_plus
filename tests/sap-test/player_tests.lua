@@ -52,6 +52,19 @@ function player_tests.register(steps, check, finish)
     storage.pt_health = p.character.health
   end
 
+  -- Гарантированный вход в подземелье отмечается на карте (в игре с игроком разведка идёт).
+  steps[30] = function()
+    local gleba = game.planets.gleba.surface or game.planets.gleba.create_surface()
+    remote.call("sap-core", "dungeon_ensure_entrance", gleba.name)
+    storage.player_guaranteed = remote.call("sap-core", "dungeon_guaranteed", gleba.name)
+  end
+  steps[250] = function()
+    local g = storage.player_guaranteed
+    local tags = g and g.valid and player().force.find_chart_tags(g.surface,
+      { { g.position.x - 2, g.position.y - 2 }, { g.position.x + 2, g.position.y + 2 } }) or {}
+    check("player dungeon: entrance marked on the map", #tags == 1, #tags)
+  end
+
   steps[260] = function()
     local p = player()
     check("player oxygen: indicator shown on Vulcanus", p.gui.top["sap_oxygen_frame"] ~= nil)

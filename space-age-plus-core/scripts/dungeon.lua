@@ -490,6 +490,45 @@ local function check_cores(s)
   end
 end
 
+--- Команды игроков (для меток на карте).
+local function player_forces()
+  local list = {}
+  for _, force in pairs(game.forces) do
+    if #force.players > 0 or force.name == "player" then list[#list + 1] = force end
+  end
+  return list
+end
+
+--- Метка входа на карте: ставится каждой команде, как только она разведает это место
+--- (метку на неразведанной карте игра не принимает, поэтому — очередь, см. update_tags).
+function dungeon.mark_entrance(entrance)
+  local s = state()
+  s.tags = s.tags or {}
+  for _, force in pairs(player_forces()) do
+    s.tags[#s.tags + 1] = { entrance = entrance, force = force.index }
+  end
+end
+
+local function update_tags(s)
+  for i = #(s.tags or {}), 1, -1 do
+    local t = s.tags[i]
+    local force = game.forces[t.force]
+    local e = t.entrance
+    if not (force and e and e.valid) then
+      table.remove(s.tags, i)
+    else
+      local p = e.position
+      if force.is_chunk_charted(e.surface, { math.floor(p.x / 32), math.floor(p.y / 32) }) then
+        local area = { { p.x - 2, p.y - 2 }, { p.x + 2, p.y + 2 } }
+        if #force.find_chart_tags(e.surface, area) == 0 then
+          force.add_chart_tag(e.surface, { position = p, icon = { type = "entity", name = ENTRANCE } })
+        end
+        table.remove(s.tags, i)
+      end
+    end
+  end
+end
+
 --- Гарантированный вход: у каждой планеты, куда пришёл игрок, есть хотя бы один вход
 --- (в 150–250 клетках от центра), даже если хранилищ нет (например, скрытое дерево выключено).
 function dungeon.ensure_entrance(surface)
@@ -497,22 +536,28 @@ function dungeon.ensure_entrance(surface)
   s.ensured = s.ensured or {}
   local key = surface.name
   if s.ensured[key] or not surface.planet or not enabled() then return end
-  s.ensured_tries = s.ensured_tries or {}
-  local tries = (s.ensured_tries[key] or 0) + 1
-  s.ensured_tries[key] = tries
-  local generator = game.create_random_generator((seed_for(key) + tries * 7919) % 4294967295)
-  local angle = generator() * 2 * math.pi
-  local distance = GUARANTEED_MIN + generator() * (GUARANTEED_MAX - GUARANTEED_MIN)
-  local target = { math.floor(math.cos(angle) * distance), math.floor(math.sin(angle) * distance) }
-  surface.request_to_generate_chunks(target, 1)
-  surface.force_generate_chunk_requests()
-  local entrance = dungeon.place_entrance(surface, target)
-  if entrance or tries >= 8 then
-    s.ensured[key] = true
-    s.guaranteed = s.guaranteed or {}
-    s.guaranteed[key] = entrance
-  else
-    s.ensured[key] = nil
+  s.ensured[key] = true
+  local entrance
+  for tries = 1, 8 do
+    local generator = game.create_random_generator((seed_for(key) + tries * 7919) % 4294967295)
+    local angle = generator() * 2 * math.pi
+    local distance = GUARANTEED_MIN + generator() * (GUARANTEED_MAX - GUARANTEED_MIN)
+    local target = { math.floor(math.cos(angle) * distance), math.floor(math.sin(angle) * distance) }
+    surface.request_to_generate_chunks(target, 1)
+    surface.force_generate_chunk_requests()
+    entrance = dungeon.place_entrance(surface, target)
+    if entrance then break end
+  end
+  s.guaranteed = s.guaranteed or {}
+  s.guaranteed[key] = entrance
+  if entrance then
+    -- Гарантированный вход сразу виден на карте, а игроки получают ссылку на него.
+    local p = entrance.position
+    for _, force in pairs(player_forces()) do
+      force.chart(surface, { { p.x - 16, p.y - 16 }, { p.x + 16, p.y + 16 } })
+      force.print({ "sap-dungeon.entrance-found", { "space-location-name." .. surface.planet.name },
+                    string.format("[gps=%d,%d,%s]", math.floor(p.x), math.floor(p.y), surface.name) })
+    end
   end
 end
 
@@ -523,6 +568,7 @@ function dungeon.on_tick()
     if surface.planet and not (s.ensured and s.ensured[surface.name]) then dungeon.ensure_entrance(surface) end
   end
   check_cores(s)
+  update_tags(s)
   for i = #s.doors, 1, -1 do
     local d = s.doors[i]
     local open = false
@@ -669,7 +715,10 @@ function dungeon.place_entrance(surface, near)
   local position = surface.find_non_colliding_position(ENTRANCE, near, 16, 1)
   if not position then return nil end
   local entrance = surface.create_entity({ name = ENTRANCE, position = position, force = "neutral" })
-  if entrance then entrance.destructible = false end
+  if entrance then
+    entrance.destructible = false
+    dungeon.mark_entrance(entrance)
+  end
   return entrance
 end
 
@@ -783,8 +832,15 @@ function dungeon.seal()
   s.doors = {}
 end
 
---- Для старых сохранений: у хранилищ без входа ставится вход.
+--- Для старых сохранений: у хранилищ без входа ставится вход, у всех входов — метка на карте.
 function dungeon.add_missing_entrances()
+  local s = state()
+  if not s.tags_migrated then
+    s.tags_migrated = true
+    for _, surface in pairs(game.surfaces) do
+      for _, entrance in pairs(surface.find_entities_filtered({ name = ENTRANCE })) do dungeon.mark_entrance(entrance) end
+    end
+  end
   for _, surface in pairs(game.surfaces) do
     for _, vault in pairs(surface.find_entities_filtered({ name = "sap-alien-vault" })) do
       if surface.count_entities_filtered({ name = ENTRANCE, position = vault.position, radius = 20, limit = 1 }) == 0 then
