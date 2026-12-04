@@ -1,7 +1,7 @@
 -- Дневник инженера (docs: Дневник).
 --
--- Окно по клавише J. Если установлен мод Informatron, дневник — его страница (J открывает её),
--- иначе — своё окно. При первом открытии — выбор предыстории (только тон дневника).
+-- Дневник — страница мода Informatron (зависимость ядра); клавиша J открывает её.
+-- При первом открытии — выбор предыстории (только тон дневника).
 -- Записи общие для команды: каждая появляется один раз, когда случается её событие.
 -- Тексты — locale [sap-diary-title] / [sap-diary-text], ключи — как в docs/design/05-diary.md.
 -- Модули планет добавляют записи через remote.call("sap-diary", "add", force_name, key).
@@ -10,7 +10,6 @@ local diary = {}
 
 diary.TICK_INTERVAL = 5 * 60 * 60
 
-local GUI_NAME = "sap_diary_frame"
 local BACKGROUNDS = { corporate = "bg-corporate", loner = "bg-loner", history = "bg-history" }
 local COMPANIES = { "Ironveil Industries", "Kessel Corp", "Aether Dynamics", "Redstone Collective", "Novum Frontier",
                     "Cascade Systems" }
@@ -55,12 +54,6 @@ local function player_state(player)
   return s.players[player.index]
 end
 
-local function is_open(player)
-  return player.gui.screen[GUI_NAME] ~= nil
-end
-
-local refresh
-
 --- Добавляет запись команде (один раз на ключ). params — подстановки для текста.
 function diary.add(force, key, params)
   if not (force and force.valid) then return end
@@ -69,22 +62,17 @@ function diary.add(force, key, params)
   fs.seen[key] = true
   table.insert(fs.entries, { key = key, tick = game.tick, params = params })
   for _, player in pairs(force.players) do
+    -- Открытую страницу Informatron обновит сам (informatron_page_content_update).
     player.print({ "sap-diary.new-entry", { "sap-diary-title." .. key } }, { color = { r = 0.8, g = 0.7, b = 1 } })
-    if is_open(player) then refresh(player) end
   end
 end
 
 -- Окно ----------------------------------------------------------------------------
 
-local INFORMATRON = "informatron"   -- мод Informatron (необязательная зависимость)
+local INFORMATRON = "informatron"   -- мод Informatron (зависимость ядра)
 local INFORMATRON_ROOT = "informatron" -- имя его окна в player.gui.screen
 local PAGE = "sap-diary"               -- страница дневника в Informatron = имя remote-интерфейса
 local CONTENT_NAME = "sap_diary_content"
-
---- Есть ли Informatron: тогда дневник живёт в нём, а не в своём окне.
-function diary.uses_informatron()
-  return remote.interfaces[INFORMATRON] ~= nil and remote.interfaces[INFORMATRON].informatron_open_to_page ~= nil
-end
 
 local function add_entry(list, key, params, tick, width)
   local frame = list.add({ type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding" })
@@ -124,16 +112,6 @@ local function fill(player, container, width)
   add_entry(container, BACKGROUNDS[ps.background], nil, nil, width)
 end
 
-refresh = function(player)
-  local frame = player.gui.screen[GUI_NAME]
-  if not frame then return end
-  frame.clear()
-  local scroll = frame.add({ type = "scroll-pane", name = CONTENT_NAME, direction = "vertical" })
-  scroll.style.maximal_height = 600
-  scroll.style.minimal_width = 560
-  fill(player, scroll, 520)
-end
-
 -- Страница в Informatron (remote-интерфейс "sap-diary", см. control.lua). Окно Informatron
 -- шириной 940: под текст остаётся ~840.
 local INFORMATRON_WIDTH = 840
@@ -163,27 +141,16 @@ function diary.informatron_page_content_update(data)
   end
 end
 
---- Клавиша J: открыть/закрыть дневник (страницу Informatron или своё окно).
+--- Клавиша J: открыть/закрыть страницу дневника в Informatron.
 function diary.toggle(event)
   local player = game.get_player(event.player_index)
   if not player then return end
-  if diary.uses_informatron() then
-    local root = player.gui.screen[INFORMATRON_ROOT]
-    if root and root.valid then
-      root.destroy()
-    else
-      remote.call(INFORMATRON, "informatron_open_to_page", { player_index = player.index, interface = PAGE, page_name = PAGE })
-    end
-    return
+  local root = player.gui.screen[INFORMATRON_ROOT]
+  if root and root.valid then
+    root.destroy()
+  elseif remote.interfaces[INFORMATRON] then
+    remote.call(INFORMATRON, "informatron_open_to_page", { player_index = player.index, interface = PAGE, page_name = PAGE })
   end
-  local frame = player.gui.screen[GUI_NAME]
-  if frame then
-    frame.destroy()
-    return
-  end
-  frame = player.gui.screen.add({ type = "frame", name = GUI_NAME, direction = "vertical", caption = { "sap-diary.title" } })
-  frame.auto_center = true
-  refresh(player)
 end
 
 function diary.on_gui_click(event)
@@ -192,11 +159,11 @@ function diary.on_gui_click(event)
   local player = game.get_player(event.player_index)
   if not player then return end
   player_state(player).background = element.tags.id
-  -- Кнопка лежит в контейнере дневника — в своём окне или на странице Informatron.
+  -- Кнопка лежит в контейнере дневника на странице Informatron.
   local container = element.parent
   while container and container.name ~= CONTENT_NAME do container = container.parent end
   if container then
-    fill(player, container, container.type == "scroll-pane" and 520 or INFORMATRON_WIDTH)
+    fill(player, container, INFORMATRON_WIDTH)
   end
 end
 

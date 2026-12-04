@@ -9,6 +9,6 @@
   "dependencies": [
     "base >= 2.1.0",
     "space-age >= 2.1.0",
-    "? informatron >= 0.5.0"
+    "informatron >= 0.5.0"
   ]
 }

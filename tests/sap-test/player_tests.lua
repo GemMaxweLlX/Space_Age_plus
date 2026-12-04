@@ -84,12 +84,11 @@ function player_tests.register(steps, check, finish)
   -- Дневник -----------------------------------------------------------------------
   steps[700] = function()
     local p = player()
-    local informatron = remote.interfaces["informatron"] ~= nil
-    -- С Informatron дневник — страница в его окне, без него — своё окно.
-    local function window() return p.gui.screen[informatron and "informatron" or "sap_diary_frame"] end
+    -- Дневник — страница в окне Informatron.
+    local function window() return p.gui.screen["informatron"] end
     remote.call("sap-core", "test_toggle_diary", p.index)
     local frame = window()
-    check("player diary: window opens" .. (informatron and " (informatron)" or ""), frame ~= nil)
+    check("player diary: informatron opens", frame ~= nil)
     if not frame then return end
     local content = find(frame, function(e) return e.name == "sap_diary_content" end)
     check("player diary: diary page shown", content ~= nil)
@@ -100,7 +99,7 @@ function player_tests.register(steps, check, finish)
     local list = frame and find(frame, function(e) return e.name == "sap_diary_content" end)
     check("player diary: entries shown after choosing", list ~= nil and #list.children >= 1,
           list and #list.children)
-    if informatron and list then
+    if list then
       -- Новая запись появляется на открытой странице (Informatron обновляет её раз в секунду).
       local before = #list.children
       remote.call("sap-diary", "add", p.force.name, "first-train")
