@@ -390,21 +390,22 @@ function dungeon.generate(planet)
   -- Ловушки: в коридорах и залах (кроме первого), вид — по стилю планеты.
   local trap_kind = theme.trap or TRAPS[theme.style] or "electric"
   record.trap_kind = trap_kind
+  -- Ловушки не ближе 3 клеток друг к другу: иначе один шаг задевает две сразу.
+  local function put_trap(x, y)
+    if surface.count_entities_filtered({ name = TRAP, position = { x + 0.5, y + 0.5 }, radius = 3, limit = 1 }) > 0 then return end
+    surface.create_entity({ name = TRAP, position = { x + 0.5, y + 0.5 }, force = "neutral" }).destructible = false
+  end
   for i, r in pairs(rooms) do
     if i > 1 then
       for _ = 1, size do
         local tx, ty = r.x + rng(-r.half + 2, r.half - 2), r.y + rng(-r.half + 2, r.half - 2)
-        if in_room(r, tx, ty) then
-          surface.create_entity({ name = TRAP, position = { tx + 0.5, ty + 0.5 }, force = "neutral" }).destructible = false
-        end
+        if in_room(r, tx, ty) then put_trap(tx, ty) end
       end
       local p = rooms[parent[i]]
       if p then
         local mx, my = math.floor((p.x + r.x) / 2), p.y
         if math.abs(r.y - p.y) > r.half + 3 then mx, my = r.x, math.floor((p.y + r.y) / 2) end
-        if surface.get_tile(mx, my).name ~= "out-of-map" then
-          surface.create_entity({ name = TRAP, position = { mx + 0.5, my + 0.5 }, force = "neutral" }).destructible = false
-        end
+        if surface.get_tile(mx, my).name ~= "out-of-map" then put_trap(mx, my) end
       end
     end
   end

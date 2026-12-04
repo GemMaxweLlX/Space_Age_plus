@@ -94,6 +94,26 @@ function player_tests.register(steps, check, finish)
     p.teleport({ 0, 0 }, game.surfaces.nauvis)
   end
 
+  -- Автоматический дешифратор: окно с правилом и состоянием.
+  steps[650] = function()
+    local p = player()
+    if not remote.call("sap-core", "get_setting", "sap-techtree-enabled") then return end
+    local name = "sap-auto-decipherer"
+    local e = p.surface.create_entity({ name = name, force = p.force, raise_built = true,
+                                        position = p.surface.find_non_colliding_position(name, p.position, 20, 1) })
+    p.opened = e
+    local panel = p.gui.relative["sap_techtree_auto"]
+    check("player auto decipherer: panel shown", panel ~= nil and panel.rule ~= nil and panel.status ~= nil)
+    if panel then
+      panel.rule.selected_index = 3
+      remote.call("sap-core", "test_select", p.index, panel.rule)
+      local r = remote.call("sap-core", "test_auto_step", e)
+      check("player auto decipherer: rule saved", r.rule == "expensive", r.rule)
+    end
+    p.opened = nil
+    e.destroy({ raise_destroy = true })
+  end
+
   -- Дневник -----------------------------------------------------------------------
   steps[700] = function()
     local p = player()

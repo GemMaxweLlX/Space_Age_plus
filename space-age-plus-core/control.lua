@@ -88,14 +88,19 @@ for _, e in pairs({ defines.events.on_built_entity, defines.events.on_robot_buil
     diary.on_built(event)
     story.on_built(entity)
     cores.on_built(entity)
+    techtree.on_built(entity)
   end)
 end
 for _, e in pairs({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity,
                     defines.events.script_raised_destroy }) do
-  script.on_event(e, quality_bonus.on_removed)
+  script.on_event(e, function(event)
+    quality_bonus.on_removed(event)
+    techtree.on_removed(event)
+  end)
 end
 script.on_event(defines.events.on_entity_died, function(event)
   quality_bonus.on_removed(event)
+  techtree.on_removed(event)
   diary.on_entity_died(event)
   dungeon.on_entity_died(event)
 end)
@@ -115,6 +120,9 @@ script.on_event(defines.events.on_player_died, function(event)
 end)
 script.on_nth_tick(diary.TICK_INTERVAL, diary.on_tick)
 script.on_nth_tick(120 + 7, techtree.on_tick)
+script.on_nth_tick(techtree.AUTO_INTERVAL + 1, techtree.on_auto_tick)
+script.on_event(defines.events.on_gui_selection_state_changed, techtree.on_gui_selection_state_changed)
+script.on_event(defines.events.on_entity_settings_pasted, techtree.on_entity_settings_pasted)
 script.on_event(defines.events.on_cargo_pod_finished_descending, diary.on_cargo_pod_finished_descending)
 -- Интерфейс дневника; функции informatron_* делают его страницей мода Informatron, если тот установлен.
 remote.add_interface("sap-diary", {
@@ -146,8 +154,19 @@ remote.add_interface("sap-core", {
     dungeon.on_gui_click(event)
     story.on_gui_click(event)
   end,
+  test_select = function(player_index, element)
+    techtree.on_gui_selection_state_changed({ element = element, player_index = player_index })
+  end,
   test_toggle_diary = function(player_index) diary.toggle({ player_index = player_index }) end,
   test_set_llk_chance = function(value) settings.global["sap-llk-chance"] = { value = value } end, -- luacheck: ignore 122
+  -- Автоматический дешифратор: один цикл машины, её запись и правило выбора.
+  test_auto_step = function(entity)
+    local record = techtree.auto_record(entity)
+    local done = techtree.auto_step(record)
+    return { done = done, status = record.status[1], rule = record.rule, power = record.power and record.power.valid and record.power or nil }
+  end,
+  test_auto_rule = function(entity, rule) techtree.auto_record(entity).rule = rule end,
+  test_pick_rule = function(force_name, options, rule) return techtree.pick_by_rule(game.forces[force_name], options, rule) end,
   decipher = function(force_name, entity, choice, llk_roll)
     local names, message = techtree.test_run(game.forces[force_name], entity, choice, llk_roll)
     return { names = names, message = message }

@@ -21,6 +21,7 @@
 | Древний пьедестал (`sap-ancient-pedestal`) | триггер: scripted |  |  |  |
 | Архивный дешифратор (`sap-archive-decipherer`) | 1000 | 60 | red, green, blue, space, electromagnetic, ionic, symbiotic, cybernetic | sap-planet-discovery-echaris |
 | Сборочный автомат Mk2+ (`sap-assembling-machine-mk2plus`) | 1200 | 60 | red, green, blue, space, electromagnetic, ionic, symbiotic, cybernetic | automation-3, sap-planet-discovery-echaris |
+| Автоматический дешифратор (`sap-auto-decipherer`) | 200 | 30 | red, green | advanced-circuit, sap-decipherer |
 | Биолюминесцентные водоросли (`sap-bioluminescent-algae`) | 800 | 60 | red, green, blue, space, agricultural, symbiotic, hydro | sap-sea-salt-preservation |
 | `sap-capture-recalibration-aquara` | 500 | 60 | red, green, blue, space, agricultural, symbiotic, hydro | captivity, sap-hydro-science-pack, sap-planet-discovery-aquara, sap-symbiotic-science-pack |
 | `sap-capture-recalibration-nivar` | 500 | 60 | red, green, blue, space, agricultural, cryogenic, tectonic, ionic, symbiotic, cryostasis, deep | captivity, sap-cryostasis-science-pack, sap-deep-science-pack, sap-ionic-science-pack, sap-planet-discovery-nivar, sap-symbiotic-science-pack, sap-tectonic-science-pack |
@@ -120,6 +121,7 @@
 | `sap-aquara-food` | 4 | 1 bioflux, 2 sap-green-algae, 1 sap-sea-salt | 2 sap-aquara-food |  |
 | Сборочный автомат Mk2+ (`sap-assembling-machine-mk2plus`) | 10 | 2 sap-mechanite-core, 5 superconductor, 1 assembling-machine-3 | 1 sap-assembling-machine-mk2plus |  |
 | Атмосферный коллектор (`sap-atmospheric-collector`) | 5 | 10 steel-plate, 10 electronic-circuit, 10 pipe | 1 sap-atmospheric-collector |  |
+| Автоматический дешифратор (`sap-auto-decipherer`) | 10 | 10 steel-plate, 10 advanced-circuit, 1 sap-decipherer, 2 fast-inserter | 1 sap-auto-decipherer |  |
 | Биокамера Mk2 (`sap-biochamber-mk2`) | 10 | 5 sap-venom-gland, 1 biochamber | 1 sap-biochamber-mk2 |  |
 | Биофильтр (`sap-biofilter`) | 2 | 1 plastic-bar, 2 yumako-mash | 1 sap-biofilter |  |
 | Биолюминесцентные водоросли (`sap-bioluminescent-algae`) | 12 | 1 bioflux, 200 water | 2 sap-bioluminescent-algae | pressure 1800-1800 |
@@ -325,6 +327,8 @@
 | Древняя ловушка (`sap-ancient-trap`) | simple-entity-with-owner | 100 |  |  |
 | Сборочный автомат Mk2+ (`sap-assembling-machine-mk2plus`) | assembling-machine | 400 | 375 | 2.5 |
 | Атмосферный коллектор (`sap-atmospheric-collector`) | assembling-machine | 300 | 210 | 1 |
+| Автоматический дешифратор (`sap-auto-decipherer`) | container | 400 |  |  |
+| Автоматический дешифратор (питание) (`sap-auto-decipherer-power`) | electric-energy-interface | 10 | 1000 |  |
 | Биокамера Mk2 (`sap-biochamber-mk2`) | assembling-machine | 300 | 500 | 3 |
 | `sap-captive-sap-aquara-nest` | assembling-machine | 350 | 100 | 1 |
 | `sap-captive-sap-blizzard-nest` | assembling-machine | 350 | 100 | 1 |
@@ -425,7 +429,7 @@
 | Кислород: радиус пузыря распределителя (`sap-oxygen-distributor-radius`) | startup | 16 | 8 … 64 |
 | Кислород: включить систему (`sap-oxygen-enabled`) | runtime-global | True |  |
 | Кислород: объём баллона (`sap-oxygen-tank-size`) | runtime-global | medium | small, medium, large |
-| Набор настроек Space Age+ (`sap-preset`) | startup | standard | custom, casual, standard, hardcore |
+| Набор настроек Space Age+ (`sap-preset`) | startup | custom | custom, casual, standard, hardcore |
 | Solaris: лучей коронарной массы (макс.) (`sap-solaris-coronal-rays`) | startup | 3 | 1 … 5 |
 | Перезарядка Древнего узла, мин (`sap-story-recharge-minutes`) | runtime-global | 30 | 0 … 240 |
 | Экран победы после концовки (`sap-story-victory`) | runtime-global | True |  |
@@ -464,6 +468,7 @@
 | condensing.lua | `ENERGY_PER_STEAM` | 97000 |  |
 | condensing.lua | `SEARCH_RADIUS` | 6 | от центра; турбина 3×5, поэтому с запасом |
 | diary.lua | `AWAY_TICKS` | 432000 |  |
+| diary.lua | `INFORMATRON_WIDTH` | 840 | шириной 940: под текст остаётся ~840. |
 | diary.lua | `AUTONOMOUS_MACHINES` | 30 |  |
 | diary.lua | `DEADLOCK_MACHINES` | 10 |  |
 | diary.lua | `DEADLOCK_SHARE` | 0.8 |  |
@@ -488,6 +493,7 @@
 | techtree.lua | `VAULT_CHANCE` | 0.0125 |  |
 | techtree.lua | `VAULT_DISTANCE` | 200 |  |
 | techtree.lua | `GUARDIANS` | 2 |  |
+| techtree.lua | `AUTO_ENERGY` | 5000000 | Дж на одну расшифровку (5 МДж: 500 кВт за цикл) |
 
 ### debris
 

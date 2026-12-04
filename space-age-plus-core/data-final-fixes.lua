@@ -152,6 +152,7 @@ local RED_HIDDEN = {
 }
 local NEVER_HIDDEN = {
   ["sap-decipherer"] = true,
+  ["sap-auto-decipherer"] = true,
   ["sap-satellite-mk1"] = true,
   ["sap-satellite-mk2"] = true,
 }

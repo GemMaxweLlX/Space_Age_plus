@@ -8,6 +8,9 @@
 --   но карта может сломаться. После выбора карта может уцелеть (шанс по качеству).
 -- ЛЛК: только колбы, шанс 10-20% (настройка), выбор из двух, обычное качество.
 --   Хардкор «Только дешифратор» отключает ЛЛК.
+-- Автоматический дешифратор: манипуляторы кладут карты и колбы, раз в цикл машина сама
+--   расшифровывает карту и выбирает технологию по правилу из окна (лучшее качество, самая
+--   дешёвая, самая дорогая, случайная). Тратит электричество; «Обновить» не использует.
 -- Обломки с картами появляются на планетах при генерации карты. Стартовый обломок рядом
 --   с точкой высадки на Наувисе открывает «Военную промышленность 1».
 
@@ -47,6 +50,13 @@ local VAULT_DISTANCE = 200
 local GUARDIANS = 2
 local FRAME_RELATIVE = "sap_techtree_relative"
 local FRAME_CHOICE = "sap_techtree_choice"
+
+local AUTO = "sap-auto-decipherer"
+local AUTO_POWER = "sap-auto-decipherer-power"
+local FRAME_AUTO = "sap_techtree_auto"
+techtree.AUTO_INTERVAL = 600 -- цикл автоматического дешифратора, тиков
+local AUTO_ENERGY = 5000000 -- Дж на одну расшифровку (5 МДж: 500 кВт за цикл)
+local AUTO_RULES = { "quality", "cheapest", "expensive", "random" }
 
 -- Данные ------------------------------------------------------------------------
 
@@ -379,6 +389,179 @@ local function refresh(player)
   show_choice(player, pending)
 end
 
+-- Автоматический дешифратор ------------------------------------------------------
+
+local function auto_state()
+  local s = state()
+  s.auto = s.auto or {}
+  return s.auto
+end
+
+--- Сколько стоит исследование технологии (единицы × виды колб) — для правил выбора.
+local function research_cost(force, name)
+  local tech = force.technologies[name]
+  if not tech then return 0 end
+  local ok, count = pcall(function() return tech.research_unit_count end)
+  return (ok and count or 1) * math.max(1, #tech.research_unit_ingredients)
+end
+
+--- Индекс варианта по правилу.
+function techtree.pick_by_rule(force, options, rule)
+  if rule == "random" then return math.random(1, #options) end
+  local best, best_key
+  for i, option in ipairs(options) do
+    local cost = research_cost(force, option.tech)
+    local key
+    if rule == "expensive" then
+      key = -cost
+    elseif rule == "cheapest" then
+      key = cost
+    else -- quality: сначала лучшее качество, при равном — дешевле
+      key = -(QUALITY_RANK[option.quality] or 1) * 1e12 + cost
+    end
+    if not best_key or key < best_key then best, best_key = i, key end
+  end
+  return best
+end
+
+local function auto_register(entity)
+  local machines = auto_state()
+  if machines[entity.unit_number] then return machines[entity.unit_number] end
+  local power = entity.surface.create_entity({ name = AUTO_POWER, position = entity.position, force = entity.force })
+  if power then power.destructible = false end
+  local record = { entity = entity, power = power, rule = "quality", status = { "sap-techtree.auto-idle" } }
+  machines[entity.unit_number] = record
+  return record
+end
+
+local function auto_status_caption(record)
+  local p = record.power
+  local buffered = p and p.valid and p.energy or 0
+  return { "", record.status, "\n", { "sap-techtree.auto-energy", math.floor(buffered / 1000000 * 10) / 10,
+                                       AUTO_ENERGY / 1000000 } }
+end
+
+local function auto_refresh_panel(player, record)
+  local frame = player.gui.relative[FRAME_AUTO]
+  if not (frame and record) then return end
+  frame.status.caption = auto_status_caption(record)
+  for i, rule in ipairs(AUTO_RULES) do
+    if rule == record.rule then frame.rule.selected_index = i end
+  end
+end
+
+local function ensure_auto_panel(player)
+  if player.gui.relative[FRAME_AUTO] then return end
+  local frame = player.gui.relative.add({
+    type = "frame", name = FRAME_AUTO, direction = "vertical",
+    caption = { "sap-techtree.auto-title" },
+    anchor = { gui = defines.relative_gui_type.container_gui,
+               position = defines.relative_gui_position.right, names = { AUTO } },
+  })
+  local hint = frame.add({ type = "label", caption = { "sap-techtree.auto-hint", PACKS_PER_USE } })
+  hint.style.single_line = false
+  hint.style.maximal_width = 260
+  frame.add({ type = "label", caption = { "sap-techtree.auto-rule" } })
+  local items = {}
+  for i, rule in ipairs(AUTO_RULES) do items[i] = { "sap-techtree.auto-rule-" .. rule } end
+  frame.add({ type = "drop-down", name = "rule", items = items, selected_index = 1, tags = { sap_action = "auto-rule" } })
+  local status = frame.add({ type = "label", name = "status" })
+  status.style.single_line = false
+  status.style.maximal_width = 260
+end
+
+--- Один цикл одной машины. Возвращает true, если что-то расшифровано.
+function techtree.auto_step(record)
+  local entity = record.entity
+  local power = record.power
+  if not (power and power.valid) then
+    record.power = nil
+    power = entity.surface.create_entity({ name = AUTO_POWER, position = entity.position, force = entity.force })
+    record.power = power
+    if not power then return false end
+  end
+  if power.energy < AUTO_ENERGY then
+    record.status = { "sap-techtree.auto-no-power" }
+    return false
+  end
+  local force = entity.force
+  local inventory = inventory_of(entity)
+  local had_alien = count_all(inventory, "sap-alien-data") > 0
+  local result = decipher_step(force, entity)
+  if result.pending then
+    local pending = result.pending
+    local index = techtree.pick_by_rule(force, pending.options, record.rule)
+    local option = pending.options[index]
+    apply_choice(force, pending, index)
+    power.energy = power.energy - AUTO_ENERGY
+    record.status = { "sap-techtree.auto-unlocked", prototypes.technology[option.tech].localised_name,
+                      { "quality-name." .. option.quality } }
+    diary.add(force, "auto-decipherer")
+    return true
+  end
+  if had_alien then
+    power.energy = power.energy - AUTO_ENERGY
+    record.status = { "sap-techtree.alien-decrypted" }
+    return true
+  end
+  record.status = result.message or { "sap-techtree.auto-idle" }
+  return false
+end
+
+function techtree.on_auto_tick()
+  if not enabled() then return end
+  for id, record in pairs(auto_state()) do
+    if record.entity and record.entity.valid then
+      techtree.auto_step(record)
+    else
+      if record.power and record.power.valid then record.power.destroy() end
+      auto_state()[id] = nil
+    end
+  end
+  for _, player in pairs(game.connected_players) do
+    local opened = player.opened
+    if opened and player.opened_gui_type == defines.gui_type.entity and opened.valid and opened.name == AUTO then
+      auto_refresh_panel(player, auto_state()[opened.unit_number])
+    end
+  end
+end
+
+function techtree.on_built(entity)
+  if entity.name == AUTO then auto_register(entity) end
+end
+
+function techtree.on_removed(event)
+  local entity = event.entity
+  if not (entity and entity.valid and entity.name == AUTO) then return end
+  local record = auto_state()[entity.unit_number]
+  if record and record.power and record.power.valid then record.power.destroy() end
+  auto_state()[entity.unit_number] = nil
+end
+
+--- Вставка настроек (Shift+ПКМ → Shift+ЛКМ) переносит правило.
+function techtree.on_entity_settings_pasted(event)
+  local source, destination = event.source, event.destination
+  if not (source.valid and destination.valid and source.name == AUTO and destination.name == AUTO) then return end
+  local from = auto_state()[source.unit_number]
+  local to = auto_state()[destination.unit_number] or auto_register(destination)
+  if from then to.rule = from.rule end
+end
+
+function techtree.on_gui_selection_state_changed(event)
+  local element = event.element
+  if not (element and element.valid and element.tags and element.tags.sap_action == "auto-rule") then return end
+  local player = game.get_player(event.player_index)
+  local entity = player and player.opened
+  if not (entity and player.opened_gui_type == defines.gui_type.entity and entity.valid and entity.name == AUTO) then return end
+  local record = auto_state()[entity.unit_number] or auto_register(entity)
+  record.rule = AUTO_RULES[element.selected_index] or "quality"
+end
+
+--- Для тестов: машина и её запись.
+function techtree.auto_record(entity)
+  return auto_state()[entity.unit_number] or auto_register(entity)
+end
+
 -- События -----------------------------------------------------------------------
 
 function techtree.on_gui_opened(event)
@@ -387,7 +570,10 @@ function techtree.on_gui_opened(event)
   if not (entity and entity.valid) then return end
   local player = game.get_player(event.player_index)
   if not player then return end
-  if entity.name == DECIPHERER or entity.name == LOGIC_LAB then
+  if entity.name == AUTO then
+    ensure_auto_panel(player)
+    auto_refresh_panel(player, auto_state()[entity.unit_number] or auto_register(entity))
+  elseif entity.name == DECIPHERER or entity.name == LOGIC_LAB then
     ensure_relative(player)
     local frame = player.gui.relative[FRAME_RELATIVE]
     frame.run.caption = entity.name == DECIPHERER and { "sap-techtree.run" } or { "sap-techtree.run-llk" }
@@ -529,6 +715,9 @@ end
 
 function techtree.on_configuration_changed()
   state()
+  for _, surface in pairs(game.surfaces) do
+    for _, entity in pairs(surface.find_entities_filtered({ name = AUTO })) do auto_register(entity) end
+  end
   if not enabled() then return end
   sync_all()
 end

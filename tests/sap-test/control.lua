@@ -905,6 +905,44 @@ steps[8700] = function()
 end
 
 -- Тики 8800+: дешифратор и ЛЛК (без окна, через тестовый вызов) --------------------------
+-- Автоматический дешифратор: питание, расшифровка без игрока, правила, снос.
+steps[8790] = function()
+  if not techtree_on() then return end
+  local surface = game.surfaces.nauvis
+  local force = game.forces.player
+  local name = "sap-auto-decipherer"
+  local e = surface.create_entity({ name = name, position = surface.find_non_colliding_position(name, { -90, -60 }, 40, 1),
+                                    force = force, raise_built = true })
+  local power = surface.find_entities_filtered({ name = "sap-auto-decipherer-power", position = e.position, radius = 1 })[1]
+  check("auto decipherer: hidden power interface built", power ~= nil)
+  local inv = e.get_inventory(defines.inventory.chest)
+  inv.insert({ name = "automation-science-pack", count = 20 })
+  inv.insert({ name = "logistic-science-pack", count = 20 })
+  inv.insert({ name = "sap-data-card-logistics", count = 2, quality = "rare" })
+  local r = remote.call("sap-core", "test_auto_step", e)
+  check("auto decipherer: waits for power", r.done == false and r.status == "sap-techtree.auto-no-power", r.status)
+  if power then power.energy = 10000000 end
+  local before = 0
+  for n in pairs(force.technologies) do if force.technologies[n].enabled then before = before + 1 end end
+  remote.call("sap-core", "test_auto_rule", e, "cheapest")
+  r = remote.call("sap-core", "test_auto_step", e)
+  local after = 0
+  for n in pairs(force.technologies) do if force.technologies[n].enabled then after = after + 1 end end
+  check("auto decipherer: unlocks a technology without a player", r.done == true and after > before, r.status)
+  check("auto decipherer: spends packs", inv.get_item_count("automation-science-pack") == 10)
+  check("auto decipherer: spends power", power and power.energy < 10000000, power and power.energy)
+  -- Правила: варианты с известной ценой.
+  local options = { { tech = "logistics-2", quality = "normal" }, { tech = "automation-2", quality = "rare" },
+                    { tech = "rocket-silo", quality = "normal" } }
+  check("auto decipherer: rule quality", remote.call("sap-core", "test_pick_rule", "player", options, "quality") == 2)
+  check("auto decipherer: rule expensive", remote.call("sap-core", "test_pick_rule", "player", options, "expensive") == 3)
+  local cheap = remote.call("sap-core", "test_pick_rule", "player", options, "cheapest")
+  check("auto decipherer: rule cheapest", cheap == 1 or cheap == 2, cheap)
+  e.destroy({ raise_destroy = true })
+  check("auto decipherer: power removed with the machine",
+        power ~= nil and not power.valid)
+end
+
 steps[8800] = function()
   if not techtree_on() then return end
   local surface = game.surfaces.nauvis
