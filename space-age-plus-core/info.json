@@ -8,6 +8,7 @@
   "description": "Shared mechanics for Space Age+: oxygen, planet exploration, reworked technology tree, engineer's diary, hive capture, high-grade fluids.",
   "dependencies": [
     "base >= 2.1.0",
-    "space-age >= 2.1.0"
+    "space-age >= 2.1.0",
+    "? informatron >= 0.5.0"
   ]
 }

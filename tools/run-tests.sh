@@ -10,6 +10,7 @@
 #                 (проверка on_configuration_changed — как у игрока с существующим сохранением);
 #     player    — игра с настоящим игроком без экрана (--test-save): окна, кислород, лифт.
 #   PRESET: casual | standard | hardcore — проверить набор настроек (по умолчанию «Свой»).
+#   INFORMATRON=/путь/к/informatron_X.zip — проверить вместе с модом Informatron (дневник — его страница).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 : "${FACTORIO:?Укажите FACTORIO=/путь/к/папке/factorio}"
@@ -31,6 +32,7 @@ if [ -n "${PRESET:-}" ]; then
 fi
 mkdir -p "$FACTORIO/mods" "$FACTORIO/mods-off"
 rm -f "$FACTORIO/mods/mod-settings.dat" "$FACTORIO"/mods/space-age-plus-*.zip "$FACTORIO"/mods/sap-test_*.zip "$SAVE"
+rm -f "$FACTORIO"/mods/informatron_*.zip
 rm -f "$FACTORIO"/mods-off/*.zip "$FACTORIO"/saves/_autosave-sap-saveload.zip
 tmp=$(mktemp -d); cp -r tests/sap-test "$tmp/sap-test_0.1.0"
 (cd "$tmp" && zip -qr sap-test_0.1.0.zip sap-test_0.1.0)
@@ -38,6 +40,7 @@ tmp=$(mktemp -d); cp -r tests/sap-test "$tmp/sap-test_0.1.0"
 install_mods() {
   cp dist/*.zip "$FACTORIO/mods/"
   cp "$tmp/sap-test_0.1.0.zip" "$FACTORIO/mods/"
+  if [ -n "${INFORMATRON:-}" ]; then cp "$INFORMATRON" "$FACTORIO/mods/"; fi
 }
 
 case "$MODE" in

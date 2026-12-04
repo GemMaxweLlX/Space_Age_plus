@@ -116,7 +116,11 @@ end)
 script.on_nth_tick(diary.TICK_INTERVAL, diary.on_tick)
 script.on_nth_tick(120 + 7, techtree.on_tick)
 script.on_event(defines.events.on_cargo_pod_finished_descending, diary.on_cargo_pod_finished_descending)
+-- Интерфейс дневника; функции informatron_* делают его страницей мода Informatron, если тот установлен.
 remote.add_interface("sap-diary", {
+  informatron_menu = diary.informatron_menu,
+  informatron_page_content = diary.informatron_page_content,
+  informatron_page_content_update = diary.informatron_page_content_update,
   add = function(force_name, key)
     local force = game.forces[force_name]
     if force then diary.add(force, key) end

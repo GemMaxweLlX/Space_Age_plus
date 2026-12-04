@@ -1,6 +1,7 @@
 -- Дневник инженера (docs: Дневник).
 --
--- Окно по клавише J. При первом открытии — выбор предыстории (только тон дневника).
+-- Окно по клавише J. Если установлен мод Informatron, дневник — его страница (J открывает её),
+-- иначе — своё окно. При первом открытии — выбор предыстории (только тон дневника).
 -- Записи общие для команды: каждая появляется один раз, когда случается её событие.
 -- Тексты — locale [sap-diary-title] / [sap-diary-text], ключи — как в docs/design/05-diary.md.
 -- Модули планет добавляют записи через remote.call("sap-diary", "add", force_name, key).
@@ -75,7 +76,17 @@ end
 
 -- Окно ----------------------------------------------------------------------------
 
-local function add_entry(list, key, params, tick)
+local INFORMATRON = "informatron"   -- мод Informatron (необязательная зависимость)
+local INFORMATRON_ROOT = "informatron" -- имя его окна в player.gui.screen
+local PAGE = "sap-diary"               -- страница дневника в Informatron = имя remote-интерфейса
+local CONTENT_NAME = "sap_diary_content"
+
+--- Есть ли Informatron: тогда дневник живёт в нём, а не в своём окне.
+function diary.uses_informatron()
+  return remote.interfaces[INFORMATRON] ~= nil and remote.interfaces[INFORMATRON].informatron_open_to_page ~= nil
+end
+
+local function add_entry(list, key, params, tick, width)
   local frame = list.add({ type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding" })
   frame.style.horizontally_stretchable = true
   local title = frame.add({ type = "label", caption = { "sap-diary-title." .. key } })
@@ -87,36 +98,84 @@ local function add_entry(list, key, params, tick)
   for _, p in pairs(params or {}) do text_key[#text_key + 1] = p end
   local text = frame.add({ type = "label", caption = text_key })
   text.style.single_line = false
-  text.style.maximal_width = 520
+  text.style.maximal_width = width
+end
+
+--- Заполняет контейнер: выбор предыстории или записи (новые сверху).
+local function fill(player, container, width)
+  container.clear()
+  local ps = player_state(player)
+  local entries = force_state(player.force).entries
+  ps.shown = { count = #entries, background = ps.background }
+  if not ps.background then
+    local label = container.add({ type = "label", caption = { "sap-diary.choose-background" } })
+    label.style.single_line = false
+    label.style.maximal_width = width
+    local row = container.add({ type = "flow", direction = "horizontal" })
+    for id in pairs(BACKGROUNDS) do
+      row.add({ type = "button", caption = { "sap-diary.background-" .. id }, tags = { sap_action = "diary-background", id = id } })
+    end
+    return
+  end
+  for i = #entries, 1, -1 do
+    local e = entries[i]
+    add_entry(container, e.key, e.params, e.tick, width)
+  end
+  add_entry(container, BACKGROUNDS[ps.background], nil, nil, width)
 end
 
 refresh = function(player)
   local frame = player.gui.screen[GUI_NAME]
   if not frame then return end
   frame.clear()
-  local ps = player_state(player)
-  if not ps.background then
-    frame.add({ type = "label", caption = { "sap-diary.choose-background" } })
-    local row = frame.add({ type = "flow", direction = "horizontal" })
-    for id in pairs(BACKGROUNDS) do
-      row.add({ type = "button", caption = { "sap-diary.background-" .. id }, tags = { sap_action = "diary-background", id = id } })
-    end
-    return
-  end
-  local scroll = frame.add({ type = "scroll-pane", direction = "vertical" })
+  local scroll = frame.add({ type = "scroll-pane", name = CONTENT_NAME, direction = "vertical" })
   scroll.style.maximal_height = 600
   scroll.style.minimal_width = 560
-  local entries = force_state(player.force).entries
-  for i = #entries, 1, -1 do
-    local e = entries[i]
-    add_entry(scroll, e.key, e.params, e.tick)
-  end
-  add_entry(scroll, BACKGROUNDS[ps.background])
+  fill(player, scroll, 520)
 end
 
+-- Страница в Informatron (remote-интерфейс "sap-diary", см. control.lua). Окно Informatron
+-- шириной 940: под текст остаётся ~840.
+local INFORMATRON_WIDTH = 840
+
+function diary.informatron_menu()
+  return {}
+end
+
+function diary.informatron_page_content(data)
+  if data.page_name ~= PAGE then return end
+  local player = game.get_player(data.player_index)
+  if not player then return end
+  local flow = data.element.add({ type = "flow", name = CONTENT_NAME, direction = "vertical" })
+  fill(player, flow, INFORMATRON_WIDTH)
+end
+
+--- Informatron вызывает раз в секунду, пока страница открыта: перерисовать, если появились записи.
+function diary.informatron_page_content_update(data)
+  if data.page_name ~= PAGE then return end
+  local player = game.get_player(data.player_index)
+  local flow = data.element and data.element.valid and data.element[CONTENT_NAME]
+  if not (player and flow) then return end
+  local ps = player_state(player)
+  local shown = ps.shown or {}
+  if shown.count ~= #force_state(player.force).entries or shown.background ~= ps.background then
+    fill(player, flow, INFORMATRON_WIDTH)
+  end
+end
+
+--- Клавиша J: открыть/закрыть дневник (страницу Informatron или своё окно).
 function diary.toggle(event)
   local player = game.get_player(event.player_index)
   if not player then return end
+  if diary.uses_informatron() then
+    local root = player.gui.screen[INFORMATRON_ROOT]
+    if root and root.valid then
+      root.destroy()
+    else
+      remote.call(INFORMATRON, "informatron_open_to_page", { player_index = player.index, interface = PAGE, page_name = PAGE })
+    end
+    return
+  end
   local frame = player.gui.screen[GUI_NAME]
   if frame then
     frame.destroy()
@@ -133,7 +192,12 @@ function diary.on_gui_click(event)
   local player = game.get_player(event.player_index)
   if not player then return end
   player_state(player).background = element.tags.id
-  refresh(player)
+  -- Кнопка лежит в контейнере дневника — в своём окне или на странице Informatron.
+  local container = element.parent
+  while container and container.name ~= CONTENT_NAME do container = container.parent end
+  if container then
+    fill(player, container, container.type == "scroll-pane" and 520 or INFORMATRON_WIDTH)
+  end
 end
 
 -- События --------------------------------------------------------------------------

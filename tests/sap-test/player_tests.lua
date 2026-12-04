@@ -84,19 +84,32 @@ function player_tests.register(steps, check, finish)
   -- Дневник -----------------------------------------------------------------------
   steps[700] = function()
     local p = player()
+    local informatron = remote.interfaces["informatron"] ~= nil
+    -- С Informatron дневник — страница в его окне, без него — своё окно.
+    local function window() return p.gui.screen[informatron and "informatron" or "sap_diary_frame"] end
     remote.call("sap-core", "test_toggle_diary", p.index)
-    local frame = p.gui.screen["sap_diary_frame"]
-    check("player diary: window opens", frame ~= nil)
+    local frame = window()
+    check("player diary: window opens" .. (informatron and " (informatron)" or ""), frame ~= nil)
     if not frame then return end
+    local content = find(frame, function(e) return e.name == "sap_diary_content" end)
+    check("player diary: diary page shown", content ~= nil)
     local buttons = find_all(frame, by_action("diary-background"))
     check("player diary: three backgrounds offered", #buttons == 3, #buttons)
     if buttons[1] then remote.call("sap-core", "test_click", p.index, buttons[1]) end
-    frame = p.gui.screen["sap_diary_frame"]
-    local list = frame and find(frame, function(e) return e.type == "scroll-pane" end)
+    frame = window()
+    local list = frame and find(frame, function(e) return e.name == "sap_diary_content" end)
     check("player diary: entries shown after choosing", list ~= nil and #list.children >= 1,
           list and #list.children)
+    if informatron and list then
+      -- Новая запись появляется на открытой странице (Informatron обновляет её раз в секунду).
+      local before = #list.children
+      remote.call("sap-diary", "add", p.force.name, "first-train")
+      remote.call("sap-diary", "informatron_page_content_update",
+                  { player_index = p.index, page_name = "sap-diary", element = list.parent })
+      check("player diary: informatron page updates", #list.children == before + 1, #list.children)
+    end
     remote.call("sap-core", "test_toggle_diary", p.index)
-    check("player diary: window closes", p.gui.screen["sap_diary_frame"] == nil)
+    check("player diary: window closes", window() == nil)
   end
 
   -- Дешифратор ---------------------------------------------------------------------
