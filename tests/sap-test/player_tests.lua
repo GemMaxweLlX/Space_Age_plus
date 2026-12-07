@@ -148,6 +148,32 @@ function player_tests.register(steps, check, finish)
     e.destroy({ raise_destroy = true })
   end
 
+  -- Справочник в Informatron: прогресс ступеней технологий и легенда меток.
+  steps[680] = function()
+    local p = player()
+    if not remote.call("sap-core", "get_setting", "sap-techtree-enabled") then return end
+    remote.call("sap-core", "unlock_tech", p.force.name, "automation-2", "rare")
+    p.force.technologies["automation-2-sap-uncommon"].researched = true
+    local rows = remote.call("sap-guide", "quality_progress", p.force.name)
+    local row
+    for _, r in pairs(rows) do if r.tech == "automation-2" then row = r end end
+    check("player guide: found technology listed", row ~= nil)
+    if row then
+      check("player guide: tier states", row.states.uncommon == "researched" and row.states.rare == "open"
+            and row.states.epic == "hidden", serpent.line(row.states))
+      check("player guide: total bonus of researched tiers", math.abs(row.total.speed - 0.05) < 0.001, serpent.line(row.total))
+    end
+    remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-tech-quality" })
+    local root = p.gui.screen["informatron"]
+    local grid = root and find(root, function(e) return e.name == "sap_quality_table" end)
+    check("player guide: quality page shows the table", grid ~= nil and #grid.children > 7, grid and #grid.children)
+    remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-map-legend" })
+    root = p.gui.screen["informatron"]
+    local legend = root and find(root, function(e) return e.type == "table" end)
+    check("player guide: map legend page", legend ~= nil and #legend.children == 10, legend and #legend.children)
+    if root then root.destroy() end
+  end
+
   -- Дневник -----------------------------------------------------------------------
   steps[700] = function()
     local p = player()

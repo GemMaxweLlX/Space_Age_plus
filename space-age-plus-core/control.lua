@@ -13,6 +13,7 @@ local cores = require("scripts.cores")
 local events = require("scripts.events")
 local achievements = require("scripts.achievements")
 local map_markers = require("scripts.map_markers")
+local guide = require("scripts.guide")
 map_markers.is_scouted = exploration.is_scouted
 exploration.on_scouted = map_markers.on_scouted
 table.insert(events.listeners, achievements.on_event)
@@ -132,6 +133,13 @@ script.on_event(defines.events.on_surface_created, map_markers.on_surface_create
 script.on_event(defines.events.on_gui_selection_state_changed, techtree.on_gui_selection_state_changed)
 script.on_event(defines.events.on_entity_settings_pasted, techtree.on_entity_settings_pasted)
 script.on_event(defines.events.on_cargo_pod_finished_descending, diary.on_cargo_pod_finished_descending)
+-- Справочник Space Age+ — страницы в Informatron.
+remote.add_interface("sap-guide", {
+  informatron_menu = guide.informatron_menu,
+  informatron_page_content = guide.informatron_page_content,
+  quality_progress = function(force_name) return guide.quality_progress(game.forces[force_name]) end,
+})
+
 -- Интерфейс дневника; функции informatron_* делают его страницей мода Informatron, если тот установлен.
 remote.add_interface("sap-diary", {
   informatron_menu = diary.informatron_menu,
