@@ -14,6 +14,7 @@ box.inventory_size = 24
 box.max_health = 400
 box.fast_replaceable_group = nil
 box.next_upgrade = nil
+box.picture = require("prototypes.api").rendered_layers(require("prototypes.sprites.auto-decipherer"), "sprite")
 
 local power = {
   type = "electric-energy-interface",

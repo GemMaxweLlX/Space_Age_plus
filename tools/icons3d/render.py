@@ -87,6 +87,8 @@ def frame(cam, margin=1.06):
 # ---------------------------------------------------------------- материалы
 
 _mats = {}
+ANIM = []      # функции f(t), t ∈ [0, 1): двигают части модели для кадра анимации
+PARTS = {}     # именованные части для анимации (заполняют функции построек)
 
 
 def mat(name, color, metallic=0.6, rough=0.5, grime=0.5, emission=None, strength=6.0, pattern=None):
@@ -263,6 +265,11 @@ def _weathering(nt, tex, color_out, bsdf, color, grime):
     return color_out
 
 
+def set_emit(material, strength):
+    bsdf = material.node_tree.nodes["Principled BSDF"]
+    bsdf.inputs["Emission Strength"].default_value = strength
+
+
 def palette():
     return {
         "steel": mat("steel", (0.42, 0.42, 0.43), 0.75, 0.42, 0.55),
@@ -401,11 +408,24 @@ def storm_stabilizer(p):
     torus((0, 0, 2.35), 0.72, 0.2, p["steel"])
     torus((0, 0, 2.35), 0.72, 0.21, glass, rot=(0, 0, 0)).scale = (1, 1, 0.35)
     sphere((0, 0, 2.38), 0.3, violet)
+    # три сгустка поля бегут по кольцу, ядро пульсирует
+    spin = bpy.data.objects.new("spin", None)
+    bpy.context.scene.collection.objects.link(spin)
+    spin.location = (0, 0, 2.35)
+    spark = mat("spark", (0.3, 0.2, 0.5), 0.0, 0.3, 0.0, emission=(0.75, 0.6, 1.0), strength=1.4)
+    for i in range(3):
+        a = 2 * math.pi * i / 3
+        sphere((0.72 * math.cos(a), 0.72 * math.sin(a), 0.15), 0.09, spark).parent = spin
+
+    def animate(t):
+        spin.rotation_euler = (0, 0, 2 * math.pi * t / 3)
+        set_emit(violet, 0.7 + 0.6 * (0.5 + 0.5 * math.sin(2 * math.pi * t * 2)))
+        set_emit(glass, 0.5 + 0.5 * (0.5 + 0.5 * math.sin(2 * math.pi * t * 2 + 1.0)))
+    ANIM.append(animate)
 
 
 def storm_anchor(p):
     """Aquara, 2×2. Банка-накопитель с рёбрами, притянутая к фундаменту скобами и тросами."""
-    cyan = mat("cyan", (0.1, 0.25, 0.3), 0.2, 0.3, 0.0, emission=(0.25, 0.8, 1.0), strength=1.6)
     box((0, 0, 0.16), (1.95, 1.95, 0.32), p["concrete"], 0.05)
     for sx in (-1, 1):
         for sy in (-1, 1):
@@ -417,8 +437,18 @@ def storm_anchor(p):
     for i in range(16):
         a = 2 * math.pi * i / 16
         box((0.62 * math.cos(a), 0.62 * math.sin(a), 1.12), (0.12, 0.05, 1.0), p["plate"], 0.015, rot=(0, 0, a))
-    for z in (0.62, 1.66):
-        cyl((0, 0, z), 0.66, 0.09, cyan, bevel=0.01)
+    bands = []
+    for i, z in enumerate((0.62, 1.66)):
+        band = mat(f"cyan{i}", (0.1, 0.25, 0.3), 0.2, 0.3, 0.0, emission=(0.25, 0.8, 1.0), strength=1.6)
+        cyl((0, 0, z), 0.66, 0.09, band, bevel=0.01)
+        bands.append(band)
+
+    def animate(t):
+        # разряд: волна яркости бежит от нижнего пояса к верхнему
+        for i, band in enumerate(bands):
+            set_emit(band, 0.5 + 1.4 * max(0.0, math.sin(2 * math.pi * (t - i * 0.25))))
+    ANIM.append(animate)
+    PARTS["idle"] = lambda: [set_emit(b, 0.35) for b in bands]
     cyl((0, 0, 1.77), 0.66, 0.12, p["dark"], bevel=0.03)
     cyl((0, 0, 1.89), 0.5, 0.12, p["plate"], verts=8, bevel=0.03)
     bolts((0, 0), 0.58, 12, 1.89, p["steel"])
@@ -477,6 +507,7 @@ def planetary_scanner(p):
     cyl((0, 0, 0.32), 1.0, 0.14, p["hazard"], verts=48, bevel=0.02)
     cyl((0, 0, 0.46), 0.9, 0.1, p["dark"], verts=48, bevel=0.02)
     bolts((0, 0), 0.82, 16, 0.56, p["steel"])
+    before = set(bpy.context.scene.objects)
     box((0, 0.05, 0.85), (0.9, 0.9, 0.6), p["plate"], 0.05)
     for x in (-0.42, 0.42):
         box((x, 0.05, 1.35), (0.14, 0.4, 0.75), p["steel"], 0.03)
@@ -496,6 +527,13 @@ def planetary_scanner(p):
         ob.parent = root
     root.location = (0, 0.15, 1.45)
     root.rotation_euler = (math.radians(14), math.radians(30), 0)
+    # поворотная часть: всё, что поставлено на платформу
+    turret = bpy.data.objects.new("turret", None)
+    bpy.context.scene.collection.objects.link(turret)
+    for ob in set(bpy.context.scene.objects) - before:
+        if ob.parent is None and ob is not turret:
+            ob.parent = turret
+    PARTS["turret"] = turret
 
 
 BUILDS = {
@@ -512,6 +550,8 @@ def main():
     names = args or list(BUILDS)
     for name in names:
         _mats.clear()
+        ANIM.clear()
+        PARTS.clear()
         cam = reset()
         BUILDS[name](palette())
         bpy.context.view_layer.update()
