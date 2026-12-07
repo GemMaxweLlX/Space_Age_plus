@@ -1,7 +1,7 @@
 -- Личный дневник героя (docs: Дневник).
 --
 -- Дневник — страница мода Informatron (зависимость ядра); клавиша J открывает её.
--- При первом открытии — выбор происхождения (голос дневника и своя линия).
+-- В начале игры — окно выбора происхождения (голос дневника и своя линия).
 -- Записи общие для команды: каждая появляется один раз, когда случается её событие.
 -- Тексты — locale [sap-diary-title] / [sap-diary-text], ключи — как в docs/design/05-diary.md.
 -- Модули планет добавляют записи через remote.call("sap-diary", "add", force_name, key).
@@ -261,12 +261,56 @@ function diary.toggle(event)
   end
 end
 
+-- Выбор происхождения в начале игры ------------------------------------------------------
+-- Окно «Кто вы?» появляется само, как только игрок в игре (после вступительного ролика),
+-- если происхождение ещё не выбрано. Тот же выбор есть и на странице дневника.
+
+local ORIGIN_FRAME = "sap_origin_frame"
+
+function diary.show_origin_choice(player)
+  if not (player and player.valid and player.connected) or player_state(player).background then return end
+  if player.controller_type == defines.controllers.cutscene then return end -- покажем после ролика
+  if player.gui.screen[ORIGIN_FRAME] then return end
+  local frame = player.gui.screen.add({ type = "frame", name = ORIGIN_FRAME, direction = "vertical",
+                                        caption = { "sap-diary.origin-title" } })
+  frame.auto_center = true
+  local label = frame.add({ type = "label", caption = { "sap-diary.choose-background" } })
+  label.style.single_line = false
+  label.style.maximal_width = 520
+  local row = frame.add({ type = "flow", direction = "vertical" })
+  for _, id in ipairs(BACKGROUND_ORDER) do
+    local line = row.add({ type = "flow", direction = "horizontal" })
+    line.style.vertical_align = "center"
+    local button = line.add({ type = "button", caption = { "sap-diary.background-" .. id },
+                              tags = { sap_action = "diary-background", id = id } })
+    button.style.minimal_width = 180
+    line.add({ type = "label", caption = { "sap-diary.background-" .. id .. "-tooltip" } })
+  end
+end
+
+function diary.on_player_ready(event)
+  diary.show_origin_choice(game.get_player(event.player_index))
+end
+
 function diary.on_gui_click(event)
   local element = event.element
   if not (element and element.valid and element.tags and element.tags.sap_action == "diary-background") then return end
   local player = game.get_player(event.player_index)
   if not player then return end
   player_state(player).background = element.tags.id
+  -- Выбрано в любом месте — окно начала игры больше не нужно.
+  local frame = player.gui.screen[ORIGIN_FRAME]
+  local from_frame = false
+  local e = element
+  while e do
+    if e.name == ORIGIN_FRAME then from_frame = true break end
+    e = e.parent
+  end
+  if frame then
+    frame.destroy()
+    player.print({ "sap-diary.origin-chosen", { "sap-diary.background-" .. element.tags.id } }, { color = DIARY_COLOR })
+  end
+  if from_frame then return end
   -- Кнопка лежит в контейнере дневника на странице Informatron.
   local container = element.parent
   while container and container.name ~= CONTENT_NAME do container = container.parent end

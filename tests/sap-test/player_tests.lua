@@ -35,6 +35,14 @@ function player_tests.register(steps, check, finish)
     if p and not p.character then p.create_character() end
   end
 
+  -- Выбор происхождения появляется сам в начале игры.
+  steps[8] = function()
+    local frame = player().gui.screen["sap_origin_frame"]
+    check("player origin: choice shown at game start", frame ~= nil)
+    local buttons = frame and find_all(frame, by_action("diary-background")) or {}
+    check("player origin: four origins offered", #buttons == 4, #buttons)
+  end
+
   steps[10] = function()
     local p = player()
     check("player: test player exists", p ~= nil and p.character ~= nil)
@@ -257,7 +265,9 @@ function player_tests.register(steps, check, finish)
     check("player diary: diary page shown", content ~= nil)
     local buttons = find_all(frame, by_action("diary-background"))
     check("player diary: four backgrounds offered", #buttons == 4, #buttons)
+    check("player origin: start window still waits for a choice", p.gui.screen["sap_origin_frame"] ~= nil)
     if buttons[1] then remote.call("sap-core", "test_click", p.index, buttons[1]) end
+    check("player origin: choosing in the diary closes the start window", p.gui.screen["sap_origin_frame"] == nil)
     frame = window()
     local list = frame and find(frame, function(e) return e.name == "sap_diary_content" end)
     check("player diary: entries shown after choosing", list ~= nil and #list.children >= 1,

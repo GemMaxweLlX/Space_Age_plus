@@ -45,7 +45,13 @@ end)
 
 -- Кислород
 script.on_nth_tick(oxygen.TICK_INTERVAL, oxygen.on_tick)
-script.on_event(defines.events.on_player_created, oxygen.on_player_created)
+script.on_event(defines.events.on_player_created, function(event)
+  oxygen.on_player_created(event)
+  diary.on_player_ready(event)
+end)
+-- Выбор происхождения: сразу при входе в игру, а если идёт вступительный ролик — после него.
+script.on_event({ defines.events.on_player_joined_game, defines.events.on_cutscene_cancelled,
+                  defines.events.on_cutscene_finished }, diary.on_player_ready)
 script.on_event(defines.events.on_player_respawned, oxygen.on_player_respawned)
 script.on_event(defines.events.on_player_removed, function(event)
   oxygen.on_player_removed(event)
