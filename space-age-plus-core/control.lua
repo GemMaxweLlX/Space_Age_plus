@@ -29,6 +29,7 @@ script.on_configuration_changed(function()
   oxygen.on_configuration_changed()
   exploration.on_configuration_changed()
   techtree.on_configuration_changed()
+  quality_bonus.on_configuration_changed()
   dungeon.on_init()
   dungeon.add_missing_entrances()
   cores.on_configuration_changed()
@@ -229,6 +230,8 @@ remote.add_interface("sap-core", {
   test_story_gift = function(force_name) story.gift(game.forces[force_name]) end,
   test_story_recharge = function(force_name) story.test_recharge(game.forces[force_name]) end,
   test_set_story_victory = function(value) settings.global["sap-story-victory"] = { value = value } end, -- luacheck: ignore 122
+  test_quality_refresh = function() quality_bonus.on_configuration_changed() end,
+  researched_tiers = function(force_name, tech) return quality_bonus.researched_tiers(game.forces[force_name], tech) end,
   researched_quality = function(force_name, tech) return quality_bonus.researched_quality(game.forces[force_name], tech) end,
 })
 

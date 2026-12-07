@@ -441,6 +441,8 @@ steps[160] = function()
   local before_pos = surface.find_non_colliding_position("assembling-machine-2", { -20, 40 }, 40, 4)
   storage.am_before = surface.create_entity({ name = "assembling-machine-2", position = before_pos, force = "player",
                                               raise_built = true })
+  -- Ступени исследуются отдельно, их бонусы складываются: необычная + редкая.
+  force.technologies["automation-2-sap-uncommon"].researched = true
   force.technologies["automation-2-sap-rare"].researched = true
 end
 
@@ -450,6 +452,8 @@ steps[170] = function()
   check("I3: researched quality recorded", remote.call("sap-core", "researched_quality", "player", "automation-2") == "rare",
         remote.call("sap-core", "researched_quality", "player", "automation-2"))
   check("I3: base researched", force.technologies["automation-2"].researched)
+  local tiers = remote.call("sap-core", "researched_tiers", "player", "automation-2")
+  check("I3: both researched tiers count", #tiers == 2, serpent.line(tiers))
   local surface = game.surfaces.nauvis
   local pos = surface.find_non_colliding_position("assembling-machine-2", { 20, 40 }, 40, 4)
   local machine = surface.create_entity({ name = "assembling-machine-2", position = pos, force = "player", raise_built = true })
@@ -470,6 +474,24 @@ steps[180] = function()
   check("I3: new building gets efficiency bonus", (after.consumption or 0) < -0.09, serpent.line(after))
   check("I3: existing building upgraded", (before.speed or 0) > 0.09, serpent.line(before))
   check("I3: bonus does not leak to neighbour", (neighbour.speed or 0) == 0, serpent.line(neighbour))
+  check("I3: tier bonuses add up (uncommon + rare = +10% speed)", math.abs((after.speed or 0) - 0.10) < 0.005,
+        serpent.line(after))
+end
+
+-- Бонус ступеней не удваивается: после загрузки сохранения (режим saveload) и после
+-- повторной пересборки маяков (как при обновлении мода) — по-прежнему +10% скорости.
+steps[4600] = function()
+  if not techtree_on() then return end
+  remote.call("sap-core", "test_quality_refresh")
+  remote.call("sap-core", "test_quality_refresh")
+end
+steps[4610] = function()
+  if not techtree_on() then return end
+  local e = storage.am_after
+  local fx = e and e.valid and e.effects or {}
+  check("I3: tier bonus not applied twice after load/refresh", math.abs((fx.speed or 0) - 0.10) < 0.005, serpent.line(fx))
+  local beacons = e and e.valid and e.surface.count_entities_filtered({ name = "sap-tech-bonus-beacon", position = e.position, radius = 0.5 }) or -1
+  check("I3: one bonus beacon per building", beacons == 1, beacons)
 end
 
 -- Тики 190+: захват ульев SA+ ----------------------------------------------------------
