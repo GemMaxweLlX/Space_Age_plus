@@ -277,9 +277,22 @@ function api.set_tech_category(tech, category)
 end
 
 api.PLANET_PACKS = "sap-planet-packs"
+api.LAB_OVERRIDES = "sap-lab-overrides"
+
+--- Колбы планет Space Age+ в лаборатории. По умолчанию их принимают лаборатории, которые
+--- принимают космическую колбу (space-science-pack). accept = true — принимать и в этой
+--- лаборатории, false — не добавлять колбы планет в эту лабораторию.
+function api.planet_packs_in_lab(lab, accept)
+  local proto = data.raw["mod-data"] and data.raw["mod-data"][api.LAB_OVERRIDES]
+  if not proto then
+    data:extend({ { type = "mod-data", name = api.LAB_OVERRIDES, data = {} } })
+    proto = data.raw["mod-data"][api.LAB_OVERRIDES]
+  end
+  proto.data[lab] = accept and true or false
+end
 
 --- Колба планеты: делается только на своей планете (по давлению атмосферы), открывается
---- триггером (как ванильные колбы планет), принимается всеми лабораториями. Технологии
+--- триггером (как ванильные колбы планет), принимается лабораториями с космической колбой. Технологии
 --- Space Age+ (имена sap-*), зависящие от discovery_tech, а также перечисленные в techs,
 --- требуют эту колбу (добавляет data-final-fixes ядра, вместе с технологией колбы в требованиях).
 --- @param def table {

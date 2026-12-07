@@ -2,6 +2,7 @@
 local caves = require("scripts.caves")
 local cryostorm = require("scripts.cryostorm")
 local creatures = require("scripts.creatures")
+local sap_registry = require("__space-age-plus-core__.sap_registry")
 
 script.on_init(function()
   caves.on_init()
@@ -27,15 +28,16 @@ local filter = {
   { filter = "type", type = "mining-drill" }, { filter = "type", type = "lab" },
   { filter = "type", type = "inserter" },
 }
-for _, e in pairs({ defines.events.on_built_entity, defines.events.on_robot_built_entity,
-                    defines.events.script_raised_built, defines.events.script_raised_revive }) do
+for _, e in pairs(sap_registry.BUILT_EVENTS) do
   script.on_event(e, function(event)
     caves.on_built(event)
     cryostorm.track(event.entity)
   end, filter)
 end
-for _, e in pairs({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity,
-                    defines.events.on_entity_died, defines.events.script_raised_destroy }) do
+-- Копия лифта не получает пару (иначе при копировании участка с обоими лифтами пар станет
+-- вдвое больше), но машины-копии криобуря учитывает.
+script.on_event(defines.events.on_entity_cloned, function(event) cryostorm.track(event.destination) end, filter)
+for _, e in pairs(sap_registry.REMOVED_EVENTS) do
   script.on_event(e, function(event)
     caves.on_removed(event)
     cryostorm.untrack(event.entity)

@@ -590,7 +590,8 @@ steps[210] = function()
   local bpos = surface.find_non_colliding_position("sap-super-boiler", { 0, 120 }, 80, 4)
   local boiler = surface.create_entity({ name = "sap-super-boiler", position = bpos, force = "player" })
   local catcher = surface.create_entity({ name = "sap-ray-catcher",
-    position = surface.find_non_colliding_position("sap-ray-catcher", { bpos.x + 5, bpos.y }, 10, 1), force = "player" })
+    position = surface.find_non_colliding_position("sap-ray-catcher", { bpos.x + 5, bpos.y }, 10, 1), force = "player",
+    raise_built = true })
   storage.sb_boiler, storage.sb_start = boiler, boiler.temperature
   remote.call("sap-solaris", "charge_catcher", catcher, 5000000000)
 
@@ -602,7 +603,8 @@ steps[210] = function()
     if center then
       local placed = {}
       local function put(name, dx, dy)
-        local e = surface.create_entity({ name = name, position = { center.x + dx, center.y + dy }, force = "player" })
+        local e = surface.create_entity({ name = name, position = { center.x + dx, center.y + dy }, force = "player",
+                                          raise_built = true })
         if e then placed[#placed + 1] = e end
         return e
       end
@@ -729,7 +731,7 @@ steps[3000] = function()
   local force = game.forces.player
   -- Барьер
   local bpos = clear_spot(surface, { -150, 150 })
-  local barrier = surface.create_entity({ name = "sap-force-barrier", position = bpos, force = force })
+  local barrier = surface.create_entity({ name = "sap-force-barrier", position = bpos, force = force, raise_built = true })
   barrier.energy = 50000000
   storage.barrier, storage.barrier_units = barrier, {}
   for i = 1, 3 do
@@ -1259,6 +1261,28 @@ steps[16] = function()
         and catalog["sap-test-visible-tech"] == nil)
   check("api: set_tech_category sets the card category", catalog["sap-test-categorized-tech"]
         and catalog["sap-test-categorized-tech"].category == "trains")
+  check("compat: technology disabled by another mod stays out of the catalog", catalog["sap-test-disabled-tech"] == nil
+        and not game.forces.player.technologies["sap-test-disabled-tech"].enabled)
+  -- Технологию каталога включил «другой мод» скриптом: повторная синхронизация её не выключает.
+  local tech = game.forces.player.technologies["sap-test-categorized-tech"]
+  tech.enabled = true
+  remote.call("sap-core", "test_sync_techtree", "player")
+  check("compat: sync keeps a technology enabled by another mod", tech.enabled)
+  tech.enabled = false
+end
+
+-- Колбы планет: в лабораториях с космической колбой и в разрешённых через API, но не в особых.
+steps[17] = function()
+  local function accepts(lab, pack)
+    for _, input in pairs(prototypes.entity[lab].lab_inputs or {}) do
+      if input == pack then return true end
+    end
+    return false
+  end
+  local pack = "sap-pioneer-science-pack"
+  check("compat: vanilla lab takes planet packs", accepts("lab", pack) and accepts("biolab", pack))
+  check("compat: special lab of another mod gets no planet packs", not accepts("sap-test-red-lab", pack))
+  check("compat: planet_packs_in_lab opts a lab in", accepts("sap-test-opted-in-lab", pack))
 end
 
 -- Конец ---------------------------------------------------------------------------

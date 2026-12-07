@@ -11,7 +11,9 @@ end
 
 -- Колбы планет (prototypes/science.lua и модули планет) -----------------------------------
 -- Технологии sap-*, зависящие от технологии открытия планеты (или перечисленные явно), требуют
--- колбу этой планеты и её технологию в требованиях. Все лаборатории принимают новые колбы.
+-- колбу этой планеты и её технологию в требованиях. Новые колбы принимают лаборатории, которые
+-- принимают космическую колбу (особые лаборатории других модов не трогаем), и те, что указаны
+-- через api.planet_packs_in_lab.
 do
   local packs = data.raw["mod-data"][sap.PLANET_PACKS]
   local memo = {}
@@ -41,6 +43,15 @@ do
     for _, pre in pairs(tech.prerequisites) do if pre == pack then has = true end end
     if not has then table.insert(tech.prerequisites, pack) end
   end
+  local lab_overrides = data.raw["mod-data"][sap.LAB_OVERRIDES]
+  lab_overrides = lab_overrides and lab_overrides.data or {}
+  local function lab_takes_planet_packs(name, lab)
+    if lab_overrides[name] ~= nil then return lab_overrides[name] end
+    for _, input in pairs(lab.inputs or {}) do
+      if input == "space-science-pack" then return true end
+    end
+    return false
+  end
   for pack, rule in pairs(packs and packs.data or {}) do
     for _, name in pairs(rule.techs or {}) do
       if data.raw.technology[name] then add_pack(data.raw.technology[name], pack) end
@@ -53,10 +64,12 @@ do
         end
       end
     end
-    for _, lab in pairs(data.raw.lab) do
-      local has = false
-      for _, input in pairs(lab.inputs) do if input == pack then has = true end end
-      if not has then table.insert(lab.inputs, pack) end
+    for name, lab in pairs(data.raw.lab) do
+      if lab_takes_planet_packs(name, lab) then
+        local has = false
+        for _, input in pairs(lab.inputs) do if input == pack then has = true end end
+        if not has then table.insert(lab.inputs, pack) end
+      end
     end
   end
   -- Древний узел (сюжет): колбы всех планет в технологии и по 10 колб каждой планеты в рецепте.
@@ -222,7 +235,10 @@ end
 local catalog = {}
 local techtree_enabled = sap_settings.get("sap-techtree-enabled")
 for name, tech in pairs(data.raw.technology) do
-  if tech.unit and not NEVER_HIDDEN[name] then
+  -- Технологии, которые другой мод уже выключил или спрятал (их открывает его скрипт или они
+  -- не используются), в каталог не попадают: дешифратор не должен их открывать.
+  local disabled_elsewhere = tech.enabled == false or tech.hidden == true
+  if tech.unit and not NEVER_HIDDEN[name] and not disabled_elsewhere then
     local packs = ingredient_names(tech)
     local only_red = #packs > 0
     for _, pack in pairs(packs) do

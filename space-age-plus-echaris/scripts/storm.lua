@@ -7,6 +7,8 @@
 --         Factorio не позволяет скриптом выключить роботодок, поэтому "сидят дома"
 --         сделано через обесточивание.
 
+local sap_registry = require("__space-age-plus-core__.sap_registry")
+
 local storm = {}
 
 storm.TICK_INTERVAL = 30 -- четверть работы раз в полсекунды (каждый дрон — раз в 2 секунды)
@@ -23,6 +25,11 @@ local PROTECTED_ROBOTS = { -- дроны Mk2 со встроенной защи�
   ["sap-logistic-robot-mk2"] = true,
   ["sap-construction-robot-mk2"] = true,
 }
+
+-- Стабилизаторы и роботодоки Echaris ведутся по событиям постройки (sap_registry).
+local stabilizers = sap_registry.new("storm-stabilizers", { names = { STABILIZER }, surface = SURFACE })
+local roboport_registry = sap_registry.new("storm-roboports", { types = { "roboport" }, surface = SURFACE })
+storm.stabilizers, storm.roboports = stabilizers, roboport_registry
 
 local function state()
   storage.storm = storage.storm or { level = 2, next_change = 0, stabilizers = {} }
@@ -42,7 +49,7 @@ end
 -- размером с радиус зоны, чтобы проверка дрона была в Lua, без запроса к игре.
 local function build_zones(surface, radius)
   local cells = {}
-  for _, stabilizer in pairs(surface.find_entities_filtered({ name = STABILIZER })) do
+  for _, stabilizer in pairs(stabilizers:list(surface)) do
     local p = stabilizer.position
     local cx, cy = math.floor(p.x / radius), math.floor(p.y / radius)
     local column = cells[cx]
@@ -88,7 +95,7 @@ local function refresh_stabilizer(entity, level)
 end
 
 local function refresh_all_stabilizers(surface, level)
-  for _, entity in pairs(surface.find_entities_filtered({ name = STABILIZER })) do
+  for _, entity in pairs(stabilizers:list(surface)) do
     refresh_stabilizer(entity, level)
   end
 end
@@ -96,6 +103,7 @@ end
 function storm.on_stabilizer_built(event)
   local entity = event.entity
   if entity and entity.valid and entity.surface.name == SURFACE then
+    stabilizers:add(entity)
     refresh_stabilizer(entity, state().level)
   elseif entity and entity.valid then
     -- Вне Echaris стабилизатор не нужен и не должен ускорять машины.
@@ -157,7 +165,7 @@ function storm.on_tick()
     refresh_all_stabilizers(surface, s.level) -- вдруг модуль вынули вручную
     s.zones = build_zones(surface, radius)
     s.robots = surface.find_entities_filtered({ type = { "construction-robot", "logistic-robot" } })
-    s.roboports = surface.find_entities_filtered({ type = "roboport" })
+    s.roboports = roboport_registry:list(surface)
   end
   hit_robots(s.robots, s.zones, radius, s.phase)
   drain_roboports(s.roboports, s.zones, radius, s.phase)

@@ -75,34 +75,49 @@ end
 -- Список машин ведётся по событиям постройки и разборки (без поиска по всей поверхности).
 -- Раз в RESCAN_CYCLES полных циклов — полный пересчёт: на случай построек, созданных
 -- другими модами без события. Всё хранится в storage (одинаково у всех игроков).
-local RESCAN_CYCLES = 10
+-- Машины лежат в PHASES корзинах (по unit_number), чтобы каждая проверка проходила
+-- только свою пятую часть, а не перебирала весь список.
+local RESCAN_CYCLES = 120 -- полный пересчёт раз в 10 минут
 local MACHINE_SET = {}
 for _, t in pairs(MACHINE_TYPES) do MACHINE_SET[t] = true end
 
 local function cache()
-  storage.overheat_cache = storage.overheat_cache or { machines = {}, cycles = 0 }
+  storage.overheat_cache = storage.overheat_cache or { cycles = 0 }
   return storage.overheat_cache
+end
+
+local function empty_buckets()
+  local buckets = {}
+  for phase = 0, PHASES - 1 do buckets[phase] = {} end
+  return buckets
 end
 
 function overheat.rescan()
   local c = cache()
-  c.machines = {}
+  c.machines = nil -- старый формат (до корзин)
+  c.buckets = empty_buckets()
   local surface = game.get_surface(SURFACE)
   if not surface then return end
   for _, machine in pairs(surface.find_entities_filtered({ type = MACHINE_TYPES })) do
-    c.machines[machine.unit_number] = machine
+    local id = machine.unit_number
+    c.buckets[id % PHASES][id] = machine
   end
 end
 
 function overheat.track(entity)
   if entity and entity.valid and MACHINE_SET[entity.type] and entity.surface.name == SURFACE then
-    cache().machines[entity.unit_number] = entity
+    local c = cache()
+    if not c.buckets then return end -- соберётся при пересчёте
+    local id = entity.unit_number
+    c.buckets[id % PHASES][id] = entity
   end
 end
 
 function overheat.untrack(entity)
   if entity and entity.valid and entity.unit_number then
-    cache().machines[entity.unit_number] = nil
+    local c = cache()
+    local id = entity.unit_number
+    if c.buckets then c.buckets[id % PHASES][id] = nil end
     state()[entity.unit_number] = nil
   end
 end
@@ -129,35 +144,33 @@ function overheat.on_tick()
   c.phase = ((c.phase or -1) + 1) % PHASES
   if c.phase == 0 or not c.zones then
     c.cycles = (c.cycles or 0) + 1
-    if c.cycles % RESCAN_CYCLES == 1 then overheat.rescan() end
+    if not c.buckets or c.cycles % RESCAN_CYCLES == 1 then overheat.rescan() end
     refresh_zones(surface, c)
   end
 
-  local phase = c.phase
-  for id, machine in pairs(c.machines) do
-    if id % PHASES == phase then
-      if not machine.valid then
-        c.machines[id] = nil
-        heat[id] = nil
+  local bucket = c.buckets and c.buckets[c.phase] or {}
+  for id, machine in pairs(bucket) do
+    if not machine.valid then
+      bucket[id] = nil
+      heat[id] = nil
+    else
+      local p = machine.position
+      local value = heat[id] or 0
+      if in_zone(c.zones, c.cell, p.x, p.y) then
+        value = math.max(0, value - COOL_DOWN)
       else
-        local p = machine.position
-        local value = heat[id] or 0
-        if in_zone(c.zones, c.cell, p.x, p.y) then
-          value = math.max(0, value - COOL_DOWN)
-        else
-          value = math.min(MAX_HEAT, value + HEAT_UP)
-        end
-        local old_stage = stage_of(heat[id] or 0)
-        local first = heat[id] == nil
-        heat[id] = value
-        local stage = stage_of(value)
-        if stage ~= old_stage or first then
-          machine.custom_status = status(stage)
-          machine.disabled_by_script = stage == "critical" or stage == "broken"
-        end
-        if stage == "broken" then
-          machine.damage(machine.max_health * BROKEN_DAMAGE_FRACTION, "neutral", "fire")
-        end
+        value = math.min(MAX_HEAT, value + HEAT_UP)
+      end
+      local old_stage = stage_of(heat[id] or 0)
+      local first = heat[id] == nil
+      heat[id] = value
+      local stage = stage_of(value)
+      if stage ~= old_stage or first then
+        machine.custom_status = status(stage)
+        machine.disabled_by_script = stage == "critical" or stage == "broken"
+      end
+      if stage == "broken" then
+        machine.damage(machine.max_health * BROKEN_DAMAGE_FRACTION, "neutral", "fire")
       end
     end
   end
