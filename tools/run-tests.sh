@@ -85,6 +85,8 @@ PY
     rm -f "$settings"
     grep -q "Saving progress: 100" "$LOG" || { echo "SAP-TEST FAIL saveload: server did not save"; exit 1; }
     grep -h "SAP-TEST FAIL\|Error" "$LOG" | sed 's/^/before save: /' || true
+    # Проверки до сохранения тоже считаются: их провал роняет весь прогон.
+    failed_before_save=$(grep -c "SAP-TEST FAIL" "$LOG" || true)
     ;;
   player)
     # Игра с настоящим игроком (без экрана): окна, кислород, лифт.
@@ -103,3 +105,4 @@ rm -rf "$tmp"
 "$BIN" --benchmark "$SAVE" --benchmark-ticks 30000 --benchmark-runs 1 >/dev/null || true
 grep -h "SAP-TEST\|Error" "$LOG"
 grep -q "SAP-TEST DONE failures=0" "$LOG"
+[ "${failed_before_save:-0}" -eq 0 ] || { echo "SAP-TEST FAIL saveload: ${failed_before_save} check(s) failed before the save"; exit 1; }
