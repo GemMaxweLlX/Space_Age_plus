@@ -163,6 +163,7 @@ local NEVER_HIDDEN = {
   ["sap-decipherer"] = true,
   ["sap-auto-decipherer"] = true,
   ["sap-artifact-analyzer"] = true,
+  ["sap-planetary-scanner"] = true,
   ["sap-satellite-mk1"] = true,
   ["sap-satellite-mk2"] = true,
 }

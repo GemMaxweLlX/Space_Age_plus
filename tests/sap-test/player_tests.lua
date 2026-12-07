@@ -92,6 +92,27 @@ function player_tests.register(steps, check, finish)
     check("player map: no markers on Nauvis", own == 0, own)
   end
 
+  -- Планетарный сканер: находит обломок в радиусе и отмечает его на карте.
+  steps[100] = function()
+    local surface = game.surfaces.nauvis
+    surface.request_to_generate_chunks({ 120, -120 }, 2)
+    surface.force_generate_chunk_requests()
+    local wpos = surface.find_non_colliding_position("sap-data-wreck", { 120, -120 }, 30, 1)
+    storage.scan_wreck = wpos and surface.create_entity({ name = "sap-data-wreck", position = wpos, force = "neutral" })
+    local spos = surface.find_non_colliding_position("sap-planetary-scanner", { 30, -30 }, 30, 1)
+    storage.scanner = surface.create_entity({ name = "sap-planetary-scanner", position = spos, force = player().force,
+                                              raise_built = true })
+    local r = remote.call("sap-core", "test_scan", storage.scanner)
+    check("player scanner: finds a hidden point", r ~= nil and r.found >= 1, r and r.found)
+    check("player scanner: next search looks further", r ~= nil and r.radius > 160, r and r.radius)
+  end
+  steps[420] = function()
+    local w = storage.scan_wreck
+    local tags = w and w.valid and player().force.find_chart_tags(w.surface,
+      { { w.position.x - 2, w.position.y - 2 }, { w.position.x + 2, w.position.y + 2 } }) or {}
+    check("player scanner: found point marked on the map", #tags == 1, #tags)
+  end
+
   steps[250] = function()
     local g = storage.player_guaranteed
     local tags = g and g.valid and player().force.find_chart_tags(g.surface,

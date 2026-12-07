@@ -134,6 +134,88 @@ function map_markers.on_surface_created(event)
   end
 end
 
+-- Планетарный сканер ----------------------------------------------------------------------
+
+local SCANNER = "sap-planetary-scanner"
+map_markers.SCANNER_CHECK = 307 -- как часто проверять сканеры, тиков
+local SCAN_INTERVAL = 5 * 60 * 60 -- один поиск в 5 минут
+local SCAN_RADIUS_START, SCAN_RADIUS_STEP, SCAN_RADIUS_MAX = 160, 160, 1280
+local ENTRANCE = "sap-dungeon-entrance"
+
+local function scanners()
+  local s = state()
+  s.scanners = s.scanners or {}
+  s.pending = s.pending or {}
+  return s.scanners, s.pending
+end
+
+function map_markers.on_built(entity)
+  if entity.name ~= SCANNER then return end
+  local list = scanners()
+  list[entity.unit_number] = { entity = entity, radius = SCAN_RADIUS_START, last = game.tick }
+end
+
+--- Один поиск: находит точки в радиусе, разведывает их место и ставит в очередь меток.
+--- Дальние участки генерируются заранее, чтобы следующий поиск нашёл в них новое.
+function map_markers.scan(record)
+  local entity = record.entity
+  local surface, force, p = entity.surface, entity.force, entity.position
+  registry()
+  local names = { ENTRANCE }
+  for _, name in pairs(names_cache) do names[#names + 1] = name end
+  local r = record.radius
+  local found = 0
+  local _, pending = scanners()
+  for _, e in pairs(surface.find_entities_filtered({ name = names, area = { { p.x - r, p.y - r }, { p.x + r, p.y + r } } })) do
+    local kind = e.name == ENTRANCE and "anomaly" or registry()[e.name]
+    if kind ~= "danger" then
+      local icon = { type = "entity", name = e.name }
+      if not same_nearby(force, surface, e.position, 2, icon) then
+        force.chart(surface, { { e.position.x - 8, e.position.y - 8 }, { e.position.x + 8, e.position.y + 8 } })
+        pending[#pending + 1] = { entity = e, force = force.index, kind = kind, icon = icon }
+        found = found + 1
+      end
+    end
+  end
+  record.radius = math.min(SCAN_RADIUS_MAX, r + SCAN_RADIUS_STEP)
+  record.last = game.tick
+  surface.request_to_generate_chunks(p, math.ceil(record.radius / 32))
+  record.found = found
+  force.print({ "sap-map.scan-done", "[gps=" .. math.floor(p.x) .. "," .. math.floor(p.y) .. "," .. surface.name .. "]",
+                found, r })
+  return found
+end
+
+function map_markers.on_scanner_tick()
+  local list, pending = scanners()
+  for id, record in pairs(list) do
+    local e = record.entity
+    if not (e and e.valid) then
+      list[id] = nil
+    elseif game.tick - record.last >= SCAN_INTERVAL and e.status == defines.entity_status.working then
+      map_markers.scan(record)
+    end
+  end
+  -- Метки найденного: как только место разведано.
+  for i = #pending, 1, -1 do
+    local t = pending[i]
+    local force, e = game.forces[t.force], t.entity
+    if not (force and e and e.valid) then
+      table.remove(pending, i)
+    elseif force.is_chunk_charted(e.surface, { math.floor(e.position.x / 32), math.floor(e.position.y / 32) }) then
+      if not same_nearby(force, e.surface, e.position, 2, t.icon) then
+        pcall(force.add_chart_tag, e.surface, { position = e.position, icon = t.icon })
+      end
+      table.remove(pending, i)
+    end
+  end
+end
+
+--- Для тестов: запись сканера.
+function map_markers.scanner(entity)
+  return scanners()[entity.unit_number]
+end
+
 function map_markers.on_configuration_changed()
   registry_cache, names_cache = nil, nil
 end
