@@ -7,8 +7,10 @@
 -- тайники с инопланетными картами (качество растёт с глубиной) и древнее ядро в последнем зале.
 
 local diary = require("scripts.diary")
+local chat = require("scripts.notify")
 local sap_settings = require("sap_settings")
 local cores = require("scripts.cores")
+local ancients = require("scripts.ancients")
 
 local dungeon = {}
 
@@ -291,7 +293,14 @@ local function fill_cache(cache, depth, final, planet, run)
   local count = final and (2 + math.min(2, run or 0)) or 1
   inventory.insert({ name = "sap-data-card-alien", count = count, quality = quality })
   inventory.insert({ name = "sap-alien-data", count = count })
-  if final and planet then inventory.insert({ name = cores.item_of(planet), count = 1 }) end
+  inventory.insert({ name = "sap-ancient-relic", count = final and 5 or 2 })
+  if final and planet then
+    -- Ядро — только в первой экспедиции; знак планеты и фрагмент записи — в каждой.
+    if (run or 0) == 0 then inventory.insert({ name = cores.item_of(planet), count = 1 }) end
+    local glyph = ancients.glyph_of(planet)
+    if glyph then inventory.insert({ name = glyph, count = 1 }) end
+    inventory.insert({ name = "sap-ancient-fragment", count = 1 })
+  end
 end
 
 local function seed_for(planet)
@@ -361,6 +370,8 @@ function dungeon.generate(planet)
 
   local exit = place(surface, EXIT, rooms[1].x, rooms[1].y - 3)
   if exit then exit.destructible = false end
+  -- Загадка: архив в первом зале открывается знаком другой планеты.
+  ancients.place_archive(record, surface, place, rooms[1])
 
   local deepest, deepest_room = 0, 1
   for i, r in pairs(rooms) do
@@ -390,21 +401,22 @@ function dungeon.generate(planet)
   -- Ловушки: в коридорах и залах (кроме первого), вид — по стилю планеты.
   local trap_kind = theme.trap or TRAPS[theme.style] or "electric"
   record.trap_kind = trap_kind
+  -- Ловушки не ближе 3 клеток друг к другу: иначе один шаг задевает две сразу.
+  local function put_trap(x, y)
+    if surface.count_entities_filtered({ name = TRAP, position = { x + 0.5, y + 0.5 }, radius = 3, limit = 1 }) > 0 then return end
+    surface.create_entity({ name = TRAP, position = { x + 0.5, y + 0.5 }, force = "neutral" }).destructible = false
+  end
   for i, r in pairs(rooms) do
     if i > 1 then
       for _ = 1, size do
         local tx, ty = r.x + rng(-r.half + 2, r.half - 2), r.y + rng(-r.half + 2, r.half - 2)
-        if in_room(r, tx, ty) then
-          surface.create_entity({ name = TRAP, position = { tx + 0.5, ty + 0.5 }, force = "neutral" }).destructible = false
-        end
+        if in_room(r, tx, ty) then put_trap(tx, ty) end
       end
       local p = rooms[parent[i]]
       if p then
         local mx, my = math.floor((p.x + r.x) / 2), p.y
         if math.abs(r.y - p.y) > r.half + 3 then mx, my = r.x, math.floor((p.y + r.y) / 2) end
-        if surface.get_tile(mx, my).name ~= "out-of-map" then
-          surface.create_entity({ name = TRAP, position = { mx + 0.5, my + 0.5 }, force = "neutral" }).destructible = false
-        end
+        if surface.get_tile(mx, my).name ~= "out-of-map" then put_trap(mx, my) end
       end
     end
   end
@@ -490,6 +502,45 @@ local function check_cores(s)
   end
 end
 
+--- Команды игроков (для меток на карте).
+local function player_forces()
+  local list = {}
+  for _, force in pairs(game.forces) do
+    if #force.players > 0 or force.name == "player" then list[#list + 1] = force end
+  end
+  return list
+end
+
+--- Метка входа на карте: ставится каждой команде, как только она разведает это место
+--- (метку на неразведанной карте игра не принимает, поэтому — очередь, см. update_tags).
+function dungeon.mark_entrance(entrance)
+  local s = state()
+  s.tags = s.tags or {}
+  for _, force in pairs(player_forces()) do
+    s.tags[#s.tags + 1] = { entrance = entrance, force = force.index }
+  end
+end
+
+local function update_tags(s)
+  for i = #(s.tags or {}), 1, -1 do
+    local t = s.tags[i]
+    local force = game.forces[t.force]
+    local e = t.entrance
+    if not (force and e and e.valid) then
+      table.remove(s.tags, i)
+    else
+      local p = e.position
+      if force.is_chunk_charted(e.surface, { math.floor(p.x / 32), math.floor(p.y / 32) }) then
+        local area = { { p.x - 2, p.y - 2 }, { p.x + 2, p.y + 2 } }
+        if #force.find_chart_tags(e.surface, area) == 0 then
+          force.add_chart_tag(e.surface, { position = p, icon = { type = "entity", name = ENTRANCE } })
+        end
+        table.remove(s.tags, i)
+      end
+    end
+  end
+end
+
 --- Гарантированный вход: у каждой планеты, куда пришёл игрок, есть хотя бы один вход
 --- (в 150–250 клетках от центра), даже если хранилищ нет (например, скрытое дерево выключено).
 function dungeon.ensure_entrance(surface)
@@ -497,22 +548,28 @@ function dungeon.ensure_entrance(surface)
   s.ensured = s.ensured or {}
   local key = surface.name
   if s.ensured[key] or not surface.planet or not enabled() then return end
-  s.ensured_tries = s.ensured_tries or {}
-  local tries = (s.ensured_tries[key] or 0) + 1
-  s.ensured_tries[key] = tries
-  local generator = game.create_random_generator((seed_for(key) + tries * 7919) % 4294967295)
-  local angle = generator() * 2 * math.pi
-  local distance = GUARANTEED_MIN + generator() * (GUARANTEED_MAX - GUARANTEED_MIN)
-  local target = { math.floor(math.cos(angle) * distance), math.floor(math.sin(angle) * distance) }
-  surface.request_to_generate_chunks(target, 1)
-  surface.force_generate_chunk_requests()
-  local entrance = dungeon.place_entrance(surface, target)
-  if entrance or tries >= 8 then
-    s.ensured[key] = true
-    s.guaranteed = s.guaranteed or {}
-    s.guaranteed[key] = entrance
-  else
-    s.ensured[key] = nil
+  s.ensured[key] = true
+  local entrance
+  for tries = 1, 8 do
+    local generator = game.create_random_generator((seed_for(key) + tries * 7919) % 4294967295)
+    local angle = generator() * 2 * math.pi
+    local distance = GUARANTEED_MIN + generator() * (GUARANTEED_MAX - GUARANTEED_MIN)
+    local target = { math.floor(math.cos(angle) * distance), math.floor(math.sin(angle) * distance) }
+    surface.request_to_generate_chunks(target, 1)
+    surface.force_generate_chunk_requests()
+    entrance = dungeon.place_entrance(surface, target)
+    if entrance then break end
+  end
+  s.guaranteed = s.guaranteed or {}
+  s.guaranteed[key] = entrance
+  if entrance then
+    -- Гарантированный вход сразу виден на карте, а игроки получают ссылку на него.
+    local p = entrance.position
+    for _, force in pairs(player_forces()) do
+      force.chart(surface, { { p.x - 16, p.y - 16 }, { p.x + 16, p.y + 16 } })
+      chat.force(force, { "sap-dungeon.entrance-found", { "space-location-name." .. surface.planet.name },
+                    string.format("[gps=%d,%d,%s]", math.floor(p.x), math.floor(p.y), surface.name) }, chat.IMPORTANT)
+    end
   end
 end
 
@@ -523,6 +580,7 @@ function dungeon.on_tick()
     if surface.planet and not (s.ensured and s.ensured[surface.name]) then dungeon.ensure_entrance(surface) end
   end
   check_cores(s)
+  update_tags(s)
   for i = #s.doors, 1, -1 do
     local d = s.doors[i]
     local open = false
@@ -556,6 +614,14 @@ function dungeon.on_tick()
       end
     end
   end
+  -- Архивы: вставлен нужный знак — архив открылся.
+  for planet, record in pairs(s.planets) do
+    if record.glyph_lock and ancients.check_archive(record) then
+      local surface = game.get_surface(record.surface)
+      for _, force in pairs(forces_on(surface)) do force.print({ "sap-ancients.archive-opened" }) end
+      notify("archive", planet, surface)
+    end
+  end
   -- Смотритель погиб — появляется тайник последнего зала.
   for planet, record in pairs(s.planets) do
     if record.final_pos and not record.final_cache and not (record.boss and record.boss.valid) then
@@ -564,7 +630,7 @@ function dungeon.on_tick()
         local cache = place(surface, CACHE, record.final_pos.x, record.final_pos.y, "neutral", 10)
         if cache then
           cache.destructible = false
-          fill_cache(cache, record.final_depth or 1, true, (record.run or 0) == 0 and planet or nil, record.run or 0)
+          fill_cache(cache, record.final_depth or 1, true, planet, record.run or 0)
           record.final_cache = cache
           record.core_item = cores.item_of(planet)
           surface.print({ "sap-dungeon.warden-down" })
@@ -669,7 +735,10 @@ function dungeon.place_entrance(surface, near)
   local position = surface.find_non_colliding_position(ENTRANCE, near, 16, 1)
   if not position then return nil end
   local entrance = surface.create_entity({ name = ENTRANCE, position = position, force = "neutral" })
-  if entrance then entrance.destructible = false end
+  if entrance then
+    entrance.destructible = false
+    dungeon.mark_entrance(entrance)
+  end
   return entrance
 end
 
@@ -705,6 +774,12 @@ end
 
 function dungeon.on_gui_opened(event)
   local entity = event.entity
+  if entity and entity.valid and entity.name == "sap-ancient-glyph-lock" then
+    local player = game.get_player(event.player_index)
+    local record = state().planets[dungeon.planet_of_dungeon(entity.surface) or ""]
+    if player then ancients.on_lock_opened(player, record) end
+    return
+  end
   if not (entity and entity.valid and (entity.name == ENTRANCE or entity.name == EXIT)) then return end
   local player = game.get_player(event.player_index)
   if not player then return end
@@ -747,11 +822,19 @@ function dungeon.planet_of_dungeon(surface)
   return s.by_surface and s.by_surface[surface.name]
 end
 
+-- Реликвии со стражей подземелий (для анализатора артефактов).
+local RELICS = { [WARDEN] = 10, [KEEPER] = 3 }
+
 function dungeon.on_entity_died(event)
   local entity = event.entity
-  if not (entity and entity.valid and entity.name == KEEPER) then return end
+  if not (entity and entity.valid and entity.force.name == "enemy") then return end
   local planet = dungeon.planet_of_dungeon(entity.surface)
-  if planet and dungeon.on_event then dungeon.on_event("keeper", event.force or game.forces.player, planet) end
+  if not planet then return end
+  if entity.type == "unit" or entity.type == "turret" then
+    entity.surface.spill_item_stack({ position = entity.position,
+                                      stack = { name = "sap-ancient-relic", count = RELICS[entity.name] or 1 } })
+  end
+  if entity.name == KEEPER and dungeon.on_event then dungeon.on_event("keeper", event.force or game.forces.player, planet) end
 end
 
 function dungeon.on_player_died(event)
@@ -783,8 +866,15 @@ function dungeon.seal()
   s.doors = {}
 end
 
---- Для старых сохранений: у хранилищ без входа ставится вход.
+--- Для старых сохранений: у хранилищ без входа ставится вход, у всех входов — метка на карте.
 function dungeon.add_missing_entrances()
+  local s = state()
+  if not s.tags_migrated then
+    s.tags_migrated = true
+    for _, surface in pairs(game.surfaces) do
+      for _, entrance in pairs(surface.find_entities_filtered({ name = ENTRANCE })) do dungeon.mark_entrance(entrance) end
+    end
+  end
   for _, surface in pairs(game.surfaces) do
     for _, vault in pairs(surface.find_entities_filtered({ name = "sap-alien-vault" })) do
       if surface.count_entities_filtered({ name = ENTRANCE, position = vault.position, radius = 20, limit = 1 }) == 0 then

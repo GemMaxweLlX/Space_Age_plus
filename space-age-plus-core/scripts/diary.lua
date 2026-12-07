@@ -1,16 +1,49 @@
--- Дневник инженера (docs: Дневник).
+-- Личный дневник героя (docs: Дневник).
 --
--- Окно по клавише J. При первом открытии — выбор предыстории (только тон дневника).
+-- Дневник — страница мода Informatron (зависимость ядра); клавиша J открывает её.
+-- В начале игры — окно выбора происхождения (голос дневника и своя линия).
 -- Записи общие для команды: каждая появляется один раз, когда случается её событие.
 -- Тексты — locale [sap-diary-title] / [sap-diary-text], ключи — как в docs/design/05-diary.md.
 -- Модули планет добавляют записи через remote.call("sap-diary", "add", force_name, key).
+
+local notify = require("scripts.notify")
 
 local diary = {}
 
 diary.TICK_INTERVAL = 5 * 60 * 60
 
-local GUI_NAME = "sap_diary_frame"
-local BACKGROUNDS = { corporate = "bg-corporate", loner = "bg-loner", history = "bg-history" }
+-- Происхождение героя (выбор при первом открытии): у ключевых записей (VOICED) свой текст
+-- для каждого происхождения — "<ключ>-<происхождение>"; у «Свободного человека» и остальных
+-- записей — общий текст "<ключ>". Факты одни и те же, отличается голос.
+local BACKGROUNDS = { corporate = "bg-corporate", pirate = "bg-pirate", explorer = "bg-explorer", free = "bg-free" }
+local BACKGROUND_ORDER = { "corporate", "pirate", "explorer", "free" }
+local LEGACY_BACKGROUNDS = { loner = "free", history = "pirate" } -- три старых варианта
+-- Первое посещение каждой планеты — своя запись (в голосе происхождения).
+local PLANET_VISITS = {}
+for _, planet in pairs({ "vulcanus", "fulgora", "gleba", "aquilo", "solaris", "echaris", "aquara", "nivar" }) do PLANET_VISITS[planet] = "visit-" .. planet end
+
+local VOICED = {
+  ["first-visit"] = true, ["first-platform"] = true, ["first-rocket"] = true, ["first-delivery"] = true,
+  ["sat-first"] = true, ["scout-solaris"] = true, ["scout-echaris"] = true, ["scout-aquara"] = true,
+  ["scout-nivar"] = true, ["kill-biter-1"] = true, ["death-biters"] = true, ["survived"] = true,
+  ["tech-alien"] = true, ["first-decryption"] = true, ["first-dungeon"] = true, ["dungeon-door"] = true,
+  ["dungeon-warden"] = true, ["dungeon-death"] = true, ["story-dungeon"] = true, ["story-pattern"] = true,
+  ["story-nexus"] = true, ["story-stay"] = true, ["story-return"] = true, ["story-ending-restore"] = true,
+  ["story-ending-inherit"] = true, ["story-ending-seal"] = true, ["story-ending-unity"] = true,
+  ["journal-own"] = true, ["away-from-home"] = true, ["auto-decipherer"] = true,
+  ["visit-vulcanus"] = true, ["visit-fulgora"] = true, ["visit-gleba"] = true, ["visit-aquilo"] = true,
+  ["visit-solaris"] = true, ["visit-echaris"] = true, ["visit-aquara"] = true, ["visit-nivar"] = true,
+  ["origin-1"] = true, ["origin-2"] = true, ["origin-3"] = true, ["origin-4"] = true,
+}
+
+-- Своя линия происхождения: 4 записи на вехах сюжета (после записи-повода).
+-- Корпорат — письма компании, Пират — следы старой команды, Исследователь — гипотезы,
+-- Свободный человек — почему улетел.
+local ORIGIN_AFTER = {
+  ["first-visit"] = "origin-1", ["ancient-1"] = "origin-2", ["story-nexus"] = "origin-3",
+  ["story-ending-restore"] = "origin-4", ["story-ending-inherit"] = "origin-4", ["story-ending-seal"] = "origin-4",
+  ["story-ending-unity"] = "origin-4", ["story-return"] = "origin-4",
+}
 local COMPANIES = { "Ironveil Industries", "Kessel Corp", "Aether Dynamics", "Redstone Collective", "Novum Frontier",
                     "Cascade Systems" }
 local JOURNALS = { "aether", "cascade", "ironveil", "kessel", "loner", "novum", "redstone" }
@@ -48,17 +81,69 @@ local function force_state(force)
   return s.forces[force.index]
 end
 
+-- Память героя: история прохождения команды для биографии (scripts/guide.lua).
+local CLOSE_CALL_COOLDOWN = 600 -- «чуть не погиб» считается не чаще раза в 10 секунд на игрока
+
+local function memory_of(force)
+  local fs = force_state(force)
+  fs.memory = fs.memory or { planets = {}, counts = {} }
+  return fs.memory
+end
+
+--- Увеличить счётчик памяти команды.
+function diary.remember(force, key, amount)
+  if not (force and force.valid) then return end
+  local counts = memory_of(force).counts
+  counts[key] = (counts[key] or 0) + (amount or 1)
+end
+
+--- Память команды: { planets = { [planet] = { tick, player } }, counts, kills, built, seen }.
+function diary.memory(force)
+  local fs = force_state(force)
+  local m = memory_of(force)
+  local kills = 0
+  for _, n in pairs(fs.kills) do kills = kills + n end
+  return { planets = m.planets, counts = m.counts, kills = kills, built = fs.built, seen = fs.seen }
+end
+
 local function player_state(player)
   local s = state()
   s.players[player.index] = s.players[player.index] or {}
-  return s.players[player.index]
+  local ps = s.players[player.index]
+  if ps.background and LEGACY_BACKGROUNDS[ps.background] then ps.background = LEGACY_BACKGROUNDS[ps.background] end
+  return ps
 end
 
-local function is_open(player)
-  return player.gui.screen[GUI_NAME] ~= nil
+--- Происхождение игрока (nil — ещё не выбрано).
+function diary.background_of(player)
+  return player_state(player).background
 end
 
-local refresh
+--- Ключ текста записи для происхождения игрока.
+function diary.text_key(key, background)
+  if VOICED[key] and background and background ~= "free" and BACKGROUNDS[background] then
+    return key .. "-" .. background
+  end
+  return key
+end
+
+local IMPORTANT_ENTRIES = { "story-", "ancient-", "origin-", "event-", "visit-", "dungeon-archive" }
+local BURST_TICKS = 120
+local DIARY_COLOR = { r = 0.8, g = 0.7, b = 1 }
+
+--- Итог пачки записей: «и ещё N записей» (вызывается периодически из control.lua).
+function diary.on_burst_tick()
+  for _, player in pairs(game.connected_players) do
+    local ps = state().players[player.index]
+    local burst = ps and ps.burst
+    if burst and game.tick - burst.tick >= BURST_TICKS then
+      if burst.count > 0 then
+        player.print({ "sap-diary.more-entries", burst.count, { "sap-diary-title." .. burst.last } }, { color = DIARY_COLOR })
+      end
+      ps.burst = nil
+    end
+  end
+end
 
 --- Добавляет запись команде (один раз на ключ). params — подстановки для текста.
 function diary.add(force, key, params)
@@ -67,15 +152,36 @@ function diary.add(force, key, params)
   if fs.seen[key] then return end
   fs.seen[key] = true
   table.insert(fs.entries, { key = key, tick = game.tick, params = params })
-  for _, player in pairs(force.players) do
-    player.print({ "sap-diary.new-entry", { "sap-diary-title." .. key } }, { color = { r = 0.8, g = 0.7, b = 1 } })
-    if is_open(player) then refresh(player) end
+  -- Сообщение в чат: важные записи (сюжет, древние, события) — уровень «важное», прочие — «всё».
+  -- Если записи идут пачкой (за 2 секунды), вместо каждой — одно итоговое сообщение.
+  -- Открытую страницу Informatron обновит сам (informatron_page_content_update).
+  local level = notify.MINOR
+  for _, prefix in pairs(IMPORTANT_ENTRIES) do
+    if string.sub(key, 1, #prefix) == prefix then level = notify.IMPORTANT end
   end
+  for _, player in pairs(force.players) do
+    if notify.allows(player, level) then
+      local ps = player_state(player)
+      if ps.burst and game.tick - ps.burst.tick < BURST_TICKS then
+        ps.burst.count, ps.burst.last = ps.burst.count + 1, key
+      else
+        ps.burst = { tick = game.tick, count = 0 }
+        player.print({ "sap-diary.new-entry", { "sap-diary-title." .. key } }, { color = DIARY_COLOR })
+      end
+    end
+  end
+  if ORIGIN_AFTER[key] then diary.add(force, ORIGIN_AFTER[key]) end
+  if key == "origin-4" then notify.force(force, { "sap-guide.bio-ready" }, notify.IMPORTANT) end
 end
 
 -- Окно ----------------------------------------------------------------------------
 
-local function add_entry(list, key, params, tick)
+local INFORMATRON = "informatron"   -- мод Informatron (зависимость ядра)
+local INFORMATRON_ROOT = "informatron" -- имя его окна в player.gui.screen
+local PAGE = "sap-diary"               -- страница дневника в Informatron = имя remote-интерфейса
+local CONTENT_NAME = "sap_diary_content"
+
+local function add_entry(list, key, params, tick, width, background)
   local frame = list.add({ type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding" })
   frame.style.horizontally_stretchable = true
   local title = frame.add({ type = "label", caption = { "sap-diary-title." .. key } })
@@ -83,48 +189,107 @@ local function add_entry(list, key, params, tick)
   if tick then
     title.caption = { "", { "sap-diary-title." .. key }, string.format("  [%d:%02d]", math.floor(tick / 216000), math.floor(tick / 3600) % 60) }
   end
-  local text_key = { "sap-diary-text." .. key }
+  local text_key = { "sap-diary-text." .. diary.text_key(key, background) }
   for _, p in pairs(params or {}) do text_key[#text_key + 1] = p end
   local text = frame.add({ type = "label", caption = text_key })
   text.style.single_line = false
-  text.style.maximal_width = 520
+  text.style.maximal_width = width
 end
 
-refresh = function(player)
-  local frame = player.gui.screen[GUI_NAME]
-  if not frame then return end
-  frame.clear()
+--- Заполняет контейнер: выбор происхождения или записи (новые сверху).
+local function fill(player, container, width)
+  container.clear()
   local ps = player_state(player)
+  local entries = force_state(player.force).entries
+  ps.shown = { count = #entries, background = ps.background }
   if not ps.background then
-    frame.add({ type = "label", caption = { "sap-diary.choose-background" } })
-    local row = frame.add({ type = "flow", direction = "horizontal" })
-    for id in pairs(BACKGROUNDS) do
-      row.add({ type = "button", caption = { "sap-diary.background-" .. id }, tags = { sap_action = "diary-background", id = id } })
+    local label = container.add({ type = "label", caption = { "sap-diary.choose-background" } })
+    label.style.single_line = false
+    label.style.maximal_width = width
+    local row = container.add({ type = "flow", direction = "horizontal" })
+    for _, id in ipairs(BACKGROUND_ORDER) do
+      row.add({ type = "button", caption = { "sap-diary.background-" .. id }, tooltip = { "sap-diary.background-" .. id .. "-tooltip" },
+                tags = { sap_action = "diary-background", id = id } })
     end
     return
   end
-  local scroll = frame.add({ type = "scroll-pane", direction = "vertical" })
-  scroll.style.maximal_height = 600
-  scroll.style.minimal_width = 560
-  local entries = force_state(player.force).entries
   for i = #entries, 1, -1 do
     local e = entries[i]
-    add_entry(scroll, e.key, e.params, e.tick)
+    add_entry(container, e.key, e.params, e.tick, width, ps.background)
   end
-  add_entry(scroll, BACKGROUNDS[ps.background])
+  add_entry(container, BACKGROUNDS[ps.background], nil, nil, width)
 end
 
+-- Страница в Informatron (remote-интерфейс "sap-diary", см. control.lua). Окно Informatron
+-- шириной 940: под текст остаётся ~840.
+local INFORMATRON_WIDTH = 840
+
+function diary.informatron_menu()
+  return {}
+end
+
+function diary.informatron_page_content(data)
+  if data.page_name ~= PAGE then return end
+  local player = game.get_player(data.player_index)
+  if not player then return end
+  local flow = data.element.add({ type = "flow", name = CONTENT_NAME, direction = "vertical" })
+  fill(player, flow, INFORMATRON_WIDTH)
+end
+
+--- Informatron вызывает раз в секунду, пока страница открыта: перерисовать, если появились записи.
+function diary.informatron_page_content_update(data)
+  if data.page_name ~= PAGE then return end
+  local player = game.get_player(data.player_index)
+  local flow = data.element and data.element.valid and data.element[CONTENT_NAME]
+  if not (player and flow) then return end
+  local ps = player_state(player)
+  local shown = ps.shown or {}
+  if shown.count ~= #force_state(player.force).entries or shown.background ~= ps.background then
+    fill(player, flow, INFORMATRON_WIDTH)
+  end
+end
+
+--- Клавиша J: открыть/закрыть страницу дневника в Informatron.
 function diary.toggle(event)
   local player = game.get_player(event.player_index)
   if not player then return end
-  local frame = player.gui.screen[GUI_NAME]
-  if frame then
-    frame.destroy()
-    return
+  local root = player.gui.screen[INFORMATRON_ROOT]
+  if root and root.valid then
+    root.destroy()
+  elseif remote.interfaces[INFORMATRON] then
+    remote.call(INFORMATRON, "informatron_open_to_page", { player_index = player.index, interface = PAGE, page_name = PAGE })
   end
-  frame = player.gui.screen.add({ type = "frame", name = GUI_NAME, direction = "vertical", caption = { "sap-diary.title" } })
+end
+
+-- Выбор происхождения в начале игры ------------------------------------------------------
+-- Окно «Кто вы?» появляется само, как только игрок в игре (после вступительного ролика),
+-- если происхождение ещё не выбрано. Тот же выбор есть и на странице дневника.
+
+local ORIGIN_FRAME = "sap_origin_frame"
+
+function diary.show_origin_choice(player)
+  if not (player and player.valid and player.connected) or player_state(player).background then return end
+  if player.controller_type == defines.controllers.cutscene then return end -- покажем после ролика
+  if player.gui.screen[ORIGIN_FRAME] then return end
+  local frame = player.gui.screen.add({ type = "frame", name = ORIGIN_FRAME, direction = "vertical",
+                                        caption = { "sap-diary.origin-title" } })
   frame.auto_center = true
-  refresh(player)
+  local label = frame.add({ type = "label", caption = { "sap-diary.choose-background" } })
+  label.style.single_line = false
+  label.style.maximal_width = 520
+  local row = frame.add({ type = "flow", direction = "vertical" })
+  for _, id in ipairs(BACKGROUND_ORDER) do
+    local line = row.add({ type = "flow", direction = "horizontal" })
+    line.style.vertical_align = "center"
+    local button = line.add({ type = "button", caption = { "sap-diary.background-" .. id },
+                              tags = { sap_action = "diary-background", id = id } })
+    button.style.minimal_width = 180
+    line.add({ type = "label", caption = { "sap-diary.background-" .. id .. "-tooltip" } })
+  end
+end
+
+function diary.on_player_ready(event)
+  diary.show_origin_choice(game.get_player(event.player_index))
 end
 
 function diary.on_gui_click(event)
@@ -133,7 +298,25 @@ function diary.on_gui_click(event)
   local player = game.get_player(event.player_index)
   if not player then return end
   player_state(player).background = element.tags.id
-  refresh(player)
+  -- Выбрано в любом месте — окно начала игры больше не нужно.
+  local frame = player.gui.screen[ORIGIN_FRAME]
+  local from_frame = false
+  local e = element
+  while e do
+    if e.name == ORIGIN_FRAME then from_frame = true break end
+    e = e.parent
+  end
+  if frame then
+    frame.destroy()
+    player.print({ "sap-diary.origin-chosen", { "sap-diary.background-" .. element.tags.id } }, { color = DIARY_COLOR })
+  end
+  if from_frame then return end
+  -- Кнопка лежит в контейнере дневника на странице Informatron.
+  local container = element.parent
+  while container and container.name ~= CONTENT_NAME do container = container.parent end
+  if container then
+    fill(player, container, INFORMATRON_WIDTH)
+  end
 end
 
 -- События --------------------------------------------------------------------------
@@ -223,10 +406,17 @@ function diary.on_player_changed_surface(event)
   local player = game.get_player(event.player_index)
   if not player then return end
   local surface = player.surface
+  if surface.planet and not string.find(surface.name, "^sap%-dungeon") then
+    local planets = memory_of(player.force).planets
+    local planet = surface.planet.name
+    if not planets[planet] then planets[planet] = { tick = game.tick, player = player.name } end
+  end
   if surface.platform then
     diary.add(player.force, "first-platform")
   elseif surface.planet and surface.name ~= "nauvis" and surface.name ~= "nivar-caves" then
     diary.add(player.force, "first-visit")
+    local visit = PLANET_VISITS[surface.planet.name]
+    if visit then diary.add(player.force, visit) end
   end
   if surface.name == "nauvis" then player_state(player).last_nauvis = game.tick end
 end
@@ -234,6 +424,7 @@ end
 function diary.on_player_died(event)
   local player = game.get_player(event.player_index)
   if not player then return end
+  diary.remember(player.force, "deaths")
   local surface = player.surface.name
   if surface == "solaris" then
     diary.add(player.force, "death-solaris")
@@ -249,6 +440,14 @@ function diary.on_entity_damaged(event)
   if not (entity and entity.valid and entity.type == "character") then return end
   if event.final_health > 0 and event.final_health < entity.max_health * 0.1 then
     diary.add(entity.force, "survived")
+    local player = entity.player
+    if player then
+      local ps = player_state(player)
+      if not ps.close_call or game.tick - ps.close_call > CLOSE_CALL_COOLDOWN then
+        ps.close_call = game.tick
+        diary.remember(entity.force, "close_calls")
+      end
+    end
   end
 end
 
@@ -278,6 +477,7 @@ end
 
 --- Дешифратор открыл технологию.
 function diary.on_tech_unlocked(force, tech_name, quality, category, was_unlocked)
+  if not was_unlocked then diary.remember(force, "technologies") end
   if was_unlocked then diary.add(force, "tech-duplicate") end
   if quality ~= "normal" then diary.add(force, "quality-" .. quality) end
   if string.find(tech_name, "%-2$") or string.find(tech_name, "mk2") then

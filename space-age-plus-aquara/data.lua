@@ -8,6 +8,12 @@ require("prototypes.planet")
 require("prototypes.content")
 require("prototypes.creatures")
 
+-- Событие: цветение — у берега всплывает скопление светящихся и глубинных водорослей.
+sap.register_planet_event("aquara-bloom", {
+  planet = "aquara", interval = { 45, 90 },
+  loot = { { "sap-bioluminescent-algae", 50 }, { "sap-deep-algae", 30 }, { "sap-sea-salt", 30 } },
+})
+
 -- Подсказки (окно «Советы и подсказки», раздел Space Age+).
 sap.tip("sap-aquara-briefing", "u-a", "[planet=aquara]", { type = "research", technology = "sap-planet-discovery-aquara" })
 sap.tip("sap-aquara-storms", "u-b", "[item=sap-storm-anchor]", { type = "change-surface", surface = "aquara" })

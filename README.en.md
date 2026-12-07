@@ -2,7 +2,7 @@
 
 Space Age+ expands Factorio: Space Age with new planets and moons, an oxygen system, a hidden
 technology tree unlocked through data cards, planet exploration with satellites, space debris and
-an engineer's diary. It is split into separate mods: the core plus one mod per planet, so each
+a personal diary. It is split into separate mods: the core plus one mod per planet, so each
 can be installed on its own (planets need the core).
 
 Requires Factorio 2.1 with the Space Age expansion. *Русская версия: [README.md](README.md).*
@@ -15,7 +15,7 @@ Requires Factorio 2.1 with the Space Age expansion. *Русская версия
 
 | Mod | What it adds |
 |---|---|
-| `space-age-plus-core` | Oxygen, planet exploration (telescope and two satellite generations), hidden technology tree (data cards, decipherer, logic lab complex, quality versions of technologies with building bonuses), hive capture for Space Age+ planets, high-grade fluid systems, steam turbine Mk2, cisterns, ancient vaults, dungeons and a story with several endings (go home or stay, a secret ending), engineer's diary |
+| `space-age-plus-core` | Oxygen, planet exploration (telescope and two satellite generations), hidden technology tree (data cards, decipherer, logic lab complex, quality versions of technologies with building bonuses), hive capture for Space Age+ planets, high-grade fluid systems, steam turbine Mk2, cisterns, ancient vaults, dungeons and a story with several endings (go home or stay, a secret ending), engineer's diary (a page in the Informatron mod, a required dependency) |
 | `space-age-plus-debris` | Items thrown off platforms become debris on the route; rocket wreckage piles up in orbit and falls on planets; special debris near Space Age+ planets |
 | `space-age-plus-solaris` | Solaris, the planet next to the Sun: lava, coronal mass ejections, overheating, volcanic gas and molten metal, super boiler and mega turbine, lava creatures |
 | `space-age-plus-echaris` | Echaris, moon of Fulgora: permanent magnetic storm, Mechanites and their control servers, capture centers with data cards, force barrier, stealth, hacking |

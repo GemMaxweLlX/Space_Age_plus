@@ -3,8 +3,12 @@
 -- Дешифратор открыл технологию качества Q → открыты её версии всех качеств до Q
 -- (обычная — это сама технология). Игрок сам выбирает, какую исследовать.
 -- Исследована версия качества Q → базовая технология считается исследованной, а все
--- постройки этой технологии у команды получают бонус качества Q (невидимый маяк).
--- Позже можно исследовать версию лучше — бонус вырастет.
+-- постройки этой технологии у команды получают долю бонуса ступени Q (невидимый маяк).
+-- Ступени исследуются отдельно, их доли складываются.
+-- Какие ступени исследованы, всегда читается из самих технологий, а маяк каждый раз
+-- собирается заново — поэтому после загрузки или повторного вызова бонус не удваивается.
+
+local notify = require("scripts.notify")
 
 local quality_bonus = {}
 
@@ -14,9 +18,14 @@ for i, q in ipairs(ORDER) do RANK[q] = i end
 
 local BEACON = "sap-tech-bonus-beacon"
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local data_cache
 local function data()
-  local proto = prototypes.mod_data["sap-quality-techs"]
-  return proto and proto.data or { buildings = {}, variants = {}, bases = {} }
+  if not data_cache then
+    local proto = prototypes.mod_data["sap-quality-techs"]
+    data_cache = proto and proto.data or { buildings = {}, variants = {}, bases = {} }
+  end
+  return data_cache
 end
 
 local function state()
@@ -68,18 +77,42 @@ local function remove_beacon(entity_id)
   s.beacons[entity_id] = nil
 end
 
+--- Исследованные ступени технологии (кроме обычной — она бонуса не даёт), по порядку.
+local function researched_tiers(force, base)
+  local tiers = {}
+  local variants = data().bases[base] or {}
+  for i = 2, #ORDER do
+    local variant = variants[ORDER[i]]
+    local tech = variant and force.technologies[variant]
+    if tech and tech.researched then tiers[#tiers + 1] = ORDER[i] end
+  end
+  return tiers
+end
+
 local function apply(entity)
   if not (entity and entity.valid and entity.unit_number) then return end
   local base = data().buildings[entity.name]
   if not base then return end
-  local quality = researched_for(entity.force)[base]
+  local tiers = researched_tiers(entity.force, base)
+  -- Маяк уже с нужными модулями (и на месте) — ничего не делать: пересборка после обновления
+  -- мода тогда почти бесплатна.
+  local existing = state().beacons[entity.unit_number]
+  if existing and existing.valid and #tiers > 0 then
+    local inventory = existing.get_module_inventory()
+    local same = inventory.get_item_count() == #tiers
+    for _, tier in ipairs(tiers) do
+      if inventory.get_item_count("sap-tech-bonus-" .. tier) ~= 1 then same = false end
+    end
+    if same then return end
+  end
   remove_beacon(entity.unit_number)
-  if not quality or quality == "normal" then return end
+  if #tiers == 0 then return end
   local beacon = entity.surface.create_entity({
     name = BEACON, position = entity.position, force = entity.force, create_build_effect_smoke = false,
   })
   if not beacon then return end
-  beacon.get_module_inventory().insert({ name = "sap-tech-bonus-" .. quality, count = 1 })
+  local modules = beacon.get_module_inventory()
+  for _, tier in ipairs(tiers) do modules.insert({ name = "sap-tech-bonus-" .. tier, count = 1 }) end
   state().beacons[entity.unit_number] = beacon
 end
 
@@ -106,12 +139,10 @@ function quality_bonus.on_research_finished(event)
   local base = force.technologies[info.base]
   if base and not base.researched then base.researched = true end
   local researched = researched_for(force)
-  if RANK[info.quality] > (RANK[researched[info.base]] or 1) then
-    researched[info.base] = info.quality
-    refresh_buildings(force, info.base)
-    force.print({ "sap-techtree.quality-researched", prototypes.technology[info.base].localised_name,
-                  { "quality-name." .. info.quality } })
-  end
+  if RANK[info.quality] > (RANK[researched[info.base]] or 1) then researched[info.base] = info.quality end
+  refresh_buildings(force, info.base)
+  notify.force(force, { "sap-techtree.quality-researched", prototypes.technology[info.base].localised_name,
+                { "quality-name." .. info.quality }, #researched_tiers(force, info.base) })
 end
 
 function quality_bonus.on_built(event)
@@ -123,9 +154,26 @@ function quality_bonus.on_removed(event)
   if entity and entity.valid and entity.unit_number then remove_beacon(entity.unit_number) end
 end
 
---- Качество, с которым у команды исследована технология (для тестов и интерфейса).
+--- Лучшая исследованная ступень технологии (для тестов и интерфейса).
 function quality_bonus.researched_quality(force, base)
   return researched_for(force)[base]
+end
+
+--- Исследованные ступени (для тестов).
+function quality_bonus.researched_tiers(force, base)
+  return researched_tiers(force, base)
+end
+
+--- Пересобрать маяки всех построек (после изменения мода: число ступеней или доли могли поменяться).
+function quality_bonus.on_configuration_changed()
+  local names = {}
+  for entity_name in pairs(data().buildings) do
+    if prototypes.entity[entity_name] then names[#names + 1] = entity_name end
+  end
+  if #names == 0 then return end
+  for _, surface in pairs(game.surfaces) do
+    for _, entity in pairs(surface.find_entities_filtered({ name = names })) do apply(entity) end
+  end
 end
 
 function quality_bonus.on_init()

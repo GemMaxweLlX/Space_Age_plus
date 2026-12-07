@@ -22,13 +22,21 @@ local FIND_CHANCE_HARDCORE = 0.25
 local LAUNCHES_NORMAL = 10
 local LAUNCHES_HARDCORE_MIN, LAUNCHES_HARDCORE_MAX = 30, 50
 
+--- Вызывается, когда спутник 2 поколения разведал планету: (force, planet). Задаёт control.lua.
+exploration.on_scouted = nil
+
 local function hardcore()
   return sap_settings.get("sap-hardcore-satellite")
 end
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local explorable_cache
 local function explorable()
-  local proto = prototypes.mod_data["sap-explorable-planets"]
-  return proto and proto.data or {}
+  if not explorable_cache then
+    local proto = prototypes.mod_data["sap-explorable-planets"]
+    explorable_cache = proto and proto.data or {}
+  end
+  return explorable_cache
 end
 
 local function force_state(force)
@@ -140,6 +148,7 @@ local function launch_mk2(force, s)
   s.scouted[target] = true
   force.print({ "sap-exploration.mk2-scouted", planet_name(target) })
   diary.on_satellite(force, "scouted", target, s.launches)
+  if exploration.on_scouted then exploration.on_scouted(force, target) end
 end
 
 function exploration.on_rocket_launch_ordered(event)
@@ -193,6 +202,24 @@ end
 function exploration.on_research_finished(event)
   local name = event.research.name
   if name == MK1 then sync_force(event.research.force) end
+end
+
+--- Состояние разведки команды (для страницы целей).
+function exploration.status(force)
+  local s = force_state(force)
+  local total, found, scouted = 0, 0, 0
+  for planet in pairs(explorable()) do
+    total = total + 1
+    if s.found[planet] then found = found + 1 end
+    if s.scouted[planet] then scouted = scouted + 1 end
+  end
+  return { telescope = s.telescope, total = total, found = found, scouted = scouted, launches = s.launches }
+end
+
+--- Разведана ли планета командой. Планеты вне системы разведки считаются разведанными.
+function exploration.is_scouted(force, planet)
+  if not explorable()[planet] then return true end
+  return force_state(force).scouted[planet] == true
 end
 
 return exploration

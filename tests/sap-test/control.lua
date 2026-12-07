@@ -423,6 +423,15 @@ steps[4500] = function()
   check("nivar: nests placed", nests > 0, nests)
 end
 
+-- Дневник: голос происхождения у ключевых записей.
+steps[17] = function()
+  local function key(k, bg) return remote.call("sap-diary", "text_key", k, bg) end
+  check("diary voice: key entry per background", key("first-visit", "pirate") == "first-visit-pirate"
+        and key("story-nexus", "explorer") == "story-nexus-explorer" and key("first-rocket", "corporate") == "first-rocket-corporate")
+  check("diary voice: free person uses the shared text", key("first-visit", "free") == "first-visit")
+  check("diary voice: ordinary entry uses the shared text", key("first-train", "pirate") == "first-train")
+end
+
 -- Тики 160+: бонусы технологий по качеству (I3) -------------------------------------
 steps[160] = function()
   if not techtree_on() then return end
@@ -441,6 +450,8 @@ steps[160] = function()
   local before_pos = surface.find_non_colliding_position("assembling-machine-2", { -20, 40 }, 40, 4)
   storage.am_before = surface.create_entity({ name = "assembling-machine-2", position = before_pos, force = "player",
                                               raise_built = true })
+  -- Ступени исследуются отдельно, их бонусы складываются: необычная + редкая.
+  force.technologies["automation-2-sap-uncommon"].researched = true
   force.technologies["automation-2-sap-rare"].researched = true
 end
 
@@ -450,6 +461,8 @@ steps[170] = function()
   check("I3: researched quality recorded", remote.call("sap-core", "researched_quality", "player", "automation-2") == "rare",
         remote.call("sap-core", "researched_quality", "player", "automation-2"))
   check("I3: base researched", force.technologies["automation-2"].researched)
+  local tiers = remote.call("sap-core", "researched_tiers", "player", "automation-2")
+  check("I3: both researched tiers count", #tiers == 2, serpent.line(tiers))
   local surface = game.surfaces.nauvis
   local pos = surface.find_non_colliding_position("assembling-machine-2", { 20, 40 }, 40, 4)
   local machine = surface.create_entity({ name = "assembling-machine-2", position = pos, force = "player", raise_built = true })
@@ -470,6 +483,68 @@ steps[180] = function()
   check("I3: new building gets efficiency bonus", (after.consumption or 0) < -0.09, serpent.line(after))
   check("I3: existing building upgraded", (before.speed or 0) > 0.09, serpent.line(before))
   check("I3: bonus does not leak to neighbour", (neighbour.speed or 0) == 0, serpent.line(neighbour))
+  check("I3: tier bonuses add up (uncommon + rare = +10% speed)", math.abs((after.speed or 0) - 0.10) < 0.005,
+        serpent.line(after))
+end
+
+-- Бонус ступеней не удваивается: после загрузки сохранения (режим saveload) и после
+-- повторной пересборки маяков (как при обновлении мода) — по-прежнему +10% скорости.
+steps[4600] = function()
+  if not techtree_on() then return end
+  remote.call("sap-core", "test_quality_refresh")
+  remote.call("sap-core", "test_quality_refresh")
+end
+steps[4610] = function()
+  if not techtree_on() then return end
+  local e = storage.am_after
+  local fx = e and e.valid and e.effects or {}
+  check("I3: tier bonus not applied twice after load/refresh", math.abs((fx.speed or 0) - 0.10) < 0.005, serpent.line(fx))
+  local beacons = e and e.valid and e.surface.count_entities_filtered({ name = "sap-tech-bonus-beacon", position = e.position, radius = 0.5 }) or -1
+  check("I3: one bonus beacon per building", beacons == 1, beacons)
+end
+
+-- «Качественное качество» и качество DLC, модули, маяки: эффекты складываются, ничто не теряется.
+steps[185] = function()
+  if not techtree_on() then return end
+  local surface = game.surfaces.nauvis
+  local function machine(near, quality)
+    local pos = surface.find_non_colliding_position("assembling-machine-2", near, 40, 4)
+    local e = surface.create_entity({ name = "assembling-machine-2", position = pos, force = "player", quality = quality,
+                                      raise_built = true })
+    e.set_recipe("iron-gear-wheel")
+    return e
+  end
+  storage.qx = {
+    plain = machine({ 200, 200 }),
+    rare = machine({ 230, 200 }, "rare"),
+    module = machine({ 260, 200 }),
+    beacon = machine({ 300, 200 }),
+  }
+  storage.qx.module.get_module_inventory().insert({ name = "speed-module", count = 1 })
+  -- Обычный маяк со своим питанием рядом с последней машиной.
+  local m = storage.qx.beacon
+  local bpos = surface.find_non_colliding_position("beacon", { m.position.x + 3.5, m.position.y }, 3, 0.5)
+  local beacon = surface.create_entity({ name = "beacon", position = bpos, force = "player" })
+  beacon.get_module_inventory().insert({ name = "speed-module", count = 1 })
+  local ppos = surface.find_non_colliding_position("electric-energy-interface", { bpos.x, bpos.y + 3 }, 6, 1)
+  storage.qx.power = surface.create_entity({ name = "electric-energy-interface", position = ppos, force = "player" })
+  surface.create_entity({ name = "medium-electric-pole", force = "player",
+    position = surface.find_non_colliding_position("medium-electric-pole", { bpos.x, bpos.y + 1.5 }, 3, 0.5) })
+end
+
+steps[188] = function()
+  if not techtree_on() then return end
+  local q = storage.qx
+  local function speed(e) return e.valid and (e.effects.speed or 0) or 0 end
+  local tech = speed(q.plain)
+  check("quality mix: technology bonus active", tech > 0.09, tech)
+  check("quality mix: DLC quality machine keeps the technology bonus", math.abs(speed(q.rare) - tech) < 0.001, speed(q.rare))
+  check("quality mix: DLC quality still raises crafting speed", q.rare.crafting_speed > q.plain.crafting_speed,
+        q.rare.crafting_speed .. " vs " .. q.plain.crafting_speed)
+  local module = prototypes.item["speed-module"].module_effects.speed
+  check("quality mix: module adds on top of the technology bonus", math.abs(speed(q.module) - (tech + module)) < 0.001,
+        speed(q.module))
+  check("quality mix: a regular beacon adds on top too", speed(q.beacon) > tech + 0.001, speed(q.beacon))
 end
 
 -- Тики 190+: захват ульев SA+ ----------------------------------------------------------
@@ -905,6 +980,44 @@ steps[8700] = function()
 end
 
 -- Тики 8800+: дешифратор и ЛЛК (без окна, через тестовый вызов) --------------------------
+-- Автоматический дешифратор: питание, расшифровка без игрока, правила, снос.
+steps[8790] = function()
+  if not techtree_on() then return end
+  local surface = game.surfaces.nauvis
+  local force = game.forces.player
+  local name = "sap-auto-decipherer"
+  local e = surface.create_entity({ name = name, position = surface.find_non_colliding_position(name, { -90, -60 }, 40, 1),
+                                    force = force, raise_built = true })
+  local power = surface.find_entities_filtered({ name = "sap-auto-decipherer-power", position = e.position, radius = 1 })[1]
+  check("auto decipherer: hidden power interface built", power ~= nil)
+  local inv = e.get_inventory(defines.inventory.chest)
+  inv.insert({ name = "automation-science-pack", count = 20 })
+  inv.insert({ name = "logistic-science-pack", count = 20 })
+  inv.insert({ name = "sap-data-card-logistics", count = 2, quality = "rare" })
+  local r = remote.call("sap-core", "test_auto_step", e)
+  check("auto decipherer: waits for power", r.done == false and r.status == "sap-techtree.auto-no-power", r.status)
+  if power then power.energy = 10000000 end
+  local before = 0
+  for n in pairs(force.technologies) do if force.technologies[n].enabled then before = before + 1 end end
+  remote.call("sap-core", "test_auto_rule", e, "cheapest")
+  r = remote.call("sap-core", "test_auto_step", e)
+  local after = 0
+  for n in pairs(force.technologies) do if force.technologies[n].enabled then after = after + 1 end end
+  check("auto decipherer: unlocks a technology without a player", r.done == true and after > before, r.status)
+  check("auto decipherer: spends packs", inv.get_item_count("automation-science-pack") == 10)
+  check("auto decipherer: spends power", power and power.energy < 10000000, power and power.energy)
+  -- Правила: варианты с известной ценой.
+  local options = { { tech = "logistics-2", quality = "normal" }, { tech = "automation-2", quality = "rare" },
+                    { tech = "rocket-silo", quality = "normal" } }
+  check("auto decipherer: rule quality", remote.call("sap-core", "test_pick_rule", "player", options, "quality") == 2)
+  check("auto decipherer: rule expensive", remote.call("sap-core", "test_pick_rule", "player", options, "expensive") == 3)
+  local cheap = remote.call("sap-core", "test_pick_rule", "player", options, "cheapest")
+  check("auto decipherer: rule cheapest", cheap == 1 or cheap == 2, cheap)
+  e.destroy({ raise_destroy = true })
+  check("auto decipherer: power removed with the machine",
+        power ~= nil and not power.valid)
+end
+
 steps[8800] = function()
   if not techtree_on() then return end
   local surface = game.surfaces.nauvis
@@ -958,6 +1071,14 @@ steps[5] = function()
   log("SAP-TEST INFO progression without logistics cards: " .. #stuck_without .. " unreachable, e.g. "
       .. table.concat({ table.unpack(stuck_without, 1, math.min(5, #stuck_without)) }, ", "))
   check("progression: audit detects a missing card category", not techtree_on() or #stuck_without > 0, #stuck_without)
+  -- Предметы и рецепты: у всего, что нужно, есть источник; каждый рецепт чем-то открывается.
+  local problems = progression.audit_items()
+  log("SAP-TEST INFO item audit: " .. #problems .. " problems: " .. table.concat(problems, "; "))
+  check("progression: every needed item has a source and every recipe unlocks", #problems == 0,
+        table.concat(problems, "; "))
+  local without_script = table.concat(progression.audit_items(true), "; ")
+  check("progression: item audit detects a missing source", string.find(without_script, "sap-ancient-relic", 1, true) ~= nil,
+        without_script)
 end
 
 -- Тики 9000+: замер производительности на большой базе -----------------------------------
@@ -1021,6 +1142,34 @@ steps[9010] = function()
   end
 end
 
+-- Обработчики ядра на той же большой базе: 4000 машин с маяками бонуса качества,
+-- 50 автоматических дешифраторов и 20 сканеров. Разовая пересборка маяков — как при обновлении мода.
+steps[9020] = function()
+  local nauvis = game.surfaces.nauvis
+  nauvis.request_to_generate_chunks({ -600, 600 }, 4)
+  nauvis.force_generate_chunk_requests()
+  local decs = grid(nauvis, "sap-auto-decipherer", 50, { x = -700, y = 500 }, 3, game.forces.player)
+  local scans = grid(nauvis, "sap-planetary-scanner", 20, { x = -700, y = 600 }, 6, game.forces.player)
+  local beacons = 0
+  for _, s in pairs({ "solaris", "nivar" }) do
+    beacons = beacons + game.surfaces[s].count_entities_filtered({ name = "sap-tech-bonus-beacon" })
+  end
+  log(string.format("SAP-TEST INFO bench core: %d bonus beacons, %d auto decipherers, %d scanners", beacons, decs, scans))
+end
+
+steps[9030] = function()
+  for round = 1, 2 do
+    local tag = round == 1 and " (warm-up)" or ""
+    for _, which in pairs({ "auto_decipherer", "scanner", "planet_events", "hazards", "diary", "cores", "dungeon",
+                            "traps", "story", "techtree" }) do
+      measure_cycle("core " .. which .. tag, function() remote.call("sap-core", "bench_tick", which) end, 1)
+    end
+  end
+  measure_cycle("core quality beacons rebuild (mod update, once)", function()
+    remote.call("sap-core", "bench_tick", "quality_rebuild")
+  end, 1)
+end
+
 -- Тики 9500+: мелочи из документа -----------------------------------------------------------
 steps[9500] = function()
   -- Отвоевание зон: зона без барьера возвращается Механитам, зона с барьером — нет.
@@ -1043,11 +1192,13 @@ steps[9500] = function()
   local open_zone = server_at({ 400, 400 })
   local guarded = server_at({ -400, 400 })
   local open_pos, guarded_pos = open_zone.position, guarded.position
-  echaris.create_entity({ name = "sap-force-barrier",
-    position = echaris.find_non_colliding_position("sap-force-barrier", { guarded_pos.x + 12, guarded_pos.y }, 20, 1),
-    force = "player" })
+  -- Сначала уничтожаем сервер: его место освобождается, и барьеру всегда хватит места рядом
+  -- (на случайной карте Echaris вокруг бывает тесно).
   open_zone.die("player")
   guarded.die("player")
+  echaris.create_entity({ name = "sap-force-barrier",
+    position = echaris.find_non_colliding_position("sap-force-barrier", guarded_pos, 20, 1),
+    force = "player" })
   local reclaimed = remote.call("sap-echaris", "reclaim_now")
   local back_open = echaris.count_entities_filtered({ name = "sap-control-server", position = open_pos, radius = 20 })
   local back_guarded = echaris.count_entities_filtered({ name = "sap-control-server", position = guarded_pos, radius = 20 })
@@ -1287,6 +1438,90 @@ steps[9780] = function()
         serpent.line({ record.run, record.surface }))
   local rec = remote.call("sap-core", "dungeon_record", "aquilo")
   if rec.boss and rec.boss.valid then rec.boss.die() end
+end
+
+-- Древние: знак своей планеты в последнем тайнике, архив открывается знаком другой планеты,
+-- фрагменты читаются в дешифраторе по порядку, стражи оставляют реликвии.
+steps[9790] = function()
+  local rec = remote.call("sap-core", "dungeon_record", "nauvis")
+  check("ancients: archive and glyph lock in the first room", rec.archive ~= nil and rec.archive.valid
+        and rec.glyph_lock ~= nil and rec.glyph_lock.valid)
+  check("ancients: the lock needs another planet's glyph", rec.glyph_needed == "sap-ancient-glyph-nivar", rec.glyph_needed)
+  local vulcanus = remote.call("sap-core", "dungeon_record", "vulcanus")
+  local cache = vulcanus.final_cache and vulcanus.final_cache.get_inventory(defines.inventory.chest)
+  check("ancients: own glyph in the last cache", cache ~= nil and cache.get_item_count("sap-ancient-glyph-vulcanus") == 1)
+  check("ancients: fragment in the last cache", cache ~= nil and cache.get_item_count("sap-ancient-fragment") == 1)
+  if rec.glyph_lock and rec.glyph_lock.valid then
+    rec.glyph_lock.get_inventory(defines.inventory.chest).insert({ name = "sap-ancient-glyph-nivar", count = 1 })
+  end
+  -- Реликвия со стража.
+  local surface = game.get_surface("sap-dungeon-nauvis")
+  local guard = surface.find_entities_filtered({ force = "enemy", type = "unit", limit = 1 })[1]
+  storage.relic_pos = guard and guard.position
+  if guard then guard.die("player") end
+  -- Фрагменты: первый — запись I, второй — запись II и догадка героя.
+  local dec = game.surfaces.nauvis.create_entity({ name = "sap-decipherer", force = "player",
+    position = game.surfaces.nauvis.find_non_colliding_position("sap-decipherer", { -100, -100 }, 40, 1) })
+  dec.get_inventory(defines.inventory.chest).insert({ name = "sap-ancient-fragment", count = 2 })
+  local _, m1 = remote.call("sap-core", "decipher", "player", dec)
+  remote.call("sap-core", "decipher", "player", dec)
+  check("ancients: fragment is deciphered", remote.call("sap-core", "ancients_read", "player") == 2, m1)
+  local entries = {}
+  for _, k in pairs(remote.call("sap-diary", "entries", "player")) do entries[k] = true end
+  check("ancients: records in order with the hero's guess", entries["ancient-1"] and entries["ancient-2"]
+        and entries["ancient-thought-1"] and not entries["ancient-3"])
+end
+
+steps[9860] = function()
+  local rec = remote.call("sap-core", "dungeon_record", "nauvis")
+  local inventory = rec.archive and rec.archive.valid and rec.archive.get_inventory(defines.inventory.chest)
+  check("ancients: the right glyph opens the archive", inventory ~= nil and inventory.get_item_count("sap-ancient-fragment") == 2
+        and not (rec.glyph_lock and rec.glyph_lock.valid))
+  local relics = 0
+  if storage.relic_pos then
+    for _, e in pairs(game.get_surface("sap-dungeon-nauvis").find_entities_filtered({ name = "item-on-ground",
+        position = storage.relic_pos, radius = 3 })) do
+      if e.stack.name == "sap-ancient-relic" then relics = relics + e.stack.count end
+    end
+  end
+  check("ancients: a dungeon guardian leaves a relic", relics >= 1, relics)
+  -- Анализатор артефактов: разбирает реликвии на данные и фрагменты.
+  local recipe = prototypes.recipe["sap-relic-analysis"]
+  local outputs = {}
+  for _, p in pairs(recipe and recipe.products or {}) do outputs[p.name] = true end
+  check("analyzer: relics give data and record fragments", outputs["sap-alien-data"] and outputs["sap-ancient-fragment"])
+  local unlocks = {}
+  for _, e in pairs(prototypes.technology["sap-artifact-analyzer"].effects) do unlocks[e.recipe or ""] = true end
+  check("analyzer: technology unlocks the machine and the recipe", unlocks["sap-artifact-analyzer"] and unlocks["sap-relic-analysis"])
+  local surface = game.surfaces.nauvis
+  local machine = surface.create_entity({ name = "sap-artifact-analyzer", force = "player",
+    position = surface.find_non_colliding_position("sap-artifact-analyzer", { -120, -100 }, 40, 1) })
+  check("analyzer: accepts the relic recipe", machine ~= nil and pcall(machine.set_recipe, "sap-relic-analysis"))
+end
+
+-- События на планетах: место события у базы, тайник или залежь, запись в дневнике.
+steps[9870] = function()
+  local cases = { { "solaris-flare", "solaris" }, { "echaris-signal", "echaris" }, { "aquara-bloom", "aquara" },
+                  { "nivar-collapse", "nivar-caves" } }
+  for _, c in pairs(cases) do
+    local surface = game.get_surface(c[2])
+    if surface then
+      local pos = surface.find_non_colliding_position("assembling-machine-1", { 0, 0 }, 60, 1)
+      surface.create_entity({ name = "assembling-machine-1", position = pos, force = "player" })
+      local site = remote.call("sap-core", "test_planet_event", c[1])
+      check("planet event " .. c[1] .. ": site near the base", site ~= nil, c[2])
+      if site and c[1] == "nivar-collapse" then
+        local ore = surface.count_entities_filtered({ name = "sap-nivalite", position = site.position, radius = 6 })
+        check("planet event nivar-collapse: new deposit", ore > 0, ore)
+      elseif site then
+        check("planet event " .. c[1] .. ": cache with loot", site.cache ~= nil and site.cache.valid
+              and not site.cache.get_inventory(defines.inventory.chest).is_empty())
+      end
+      check("planet event " .. c[1] .. ": diary entry", has_entry_early("player", "event-" .. c[1]),
+            serpent.line(remote.call("sap-diary", "entries", "player")))
+    end
+  end
+  check("planet event solaris-flare: heat hazard", remote.call("sap-core", "test_planet_event_hazards") >= 1)
 end
 
 steps[9850] = function()
@@ -1575,6 +1810,16 @@ steps[11900] = function()
 end
 
 steps[12000] = function()
+  -- Своя линия происхождения: записи на вехах (запись древних, узел, концовка).
+  check("origin: entries follow the story milestones", has_entry("player", "origin-2") and has_entry("player", "origin-3")
+        and has_entry("player", "origin-4"))
+  local bio = remote.call("sap-guide", "biography", "player")
+  local stats = {}
+  for _, row in pairs(bio.stats) do stats[row[1]] = row[2] end
+  check("biography: remembers deeds", bio.finished and stats.records >= 2 and stats.cores >= 1 and stats.endings >= 1
+        and stats.wardens >= 1, serpent.line(stats))
+  check("origin: own text per background", remote.call("sap-diary", "text_key", "origin-3", "pirate") == "origin-3-pirate"
+        and remote.call("sap-diary", "text_key", "origin-3", "free") == "origin-3")
   check("cores: nexus cores give their bonuses", remote.call("sap-core", "cores_applied", "player").nauvis == true)
   check("story: seal collapses the dungeons", game.get_surface("sap-dungeon-nauvis") == nil
         and game.get_surface("sap-dungeon-echaris") == nil)

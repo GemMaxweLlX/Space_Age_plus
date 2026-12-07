@@ -10,9 +10,14 @@ local ENERGY_PER_STEAM = (500 - 15) * 200
 local SEARCH_RADIUS = 6 -- от центра; турбина 3×5, поэтому с запасом
 local TARGET_TYPES = { "pipe", "pipe-to-ground", "storage-tank" }
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local generators_cache
 local function generators()
-  local proto = prototypes.mod_data["sap-condensing-generators"]
-  return proto and proto.data or {}
+  if not generators_cache then
+    local proto = prototypes.mod_data["sap-condensing-generators"]
+    generators_cache = proto and proto.data or {}
+  end
+  return generators_cache
 end
 
 local function deliver(generator, amount)

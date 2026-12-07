@@ -12,6 +12,13 @@ local story = require("scripts.story")
 local cores = require("scripts.cores")
 local events = require("scripts.events")
 local achievements = require("scripts.achievements")
+local map_markers = require("scripts.map_markers")
+local guide = require("scripts.guide")
+local ancients = require("scripts.ancients")
+local planet_events = require("scripts.planet_events")
+local notify = require("scripts.notify")
+map_markers.is_scouted = exploration.is_scouted
+exploration.on_scouted = map_markers.on_scouted
 table.insert(events.listeners, achievements.on_event)
 dungeon.on_event = events.handle
 cores.on_bonus = function(force, planet) events.handle("pedestal", force, planet) end
@@ -29,6 +36,8 @@ script.on_configuration_changed(function()
   oxygen.on_configuration_changed()
   exploration.on_configuration_changed()
   techtree.on_configuration_changed()
+  quality_bonus.on_configuration_changed()
+  map_markers.on_configuration_changed()
   dungeon.on_init()
   dungeon.add_missing_entrances()
   cores.on_configuration_changed()
@@ -36,7 +45,13 @@ end)
 
 -- Кислород
 script.on_nth_tick(oxygen.TICK_INTERVAL, oxygen.on_tick)
-script.on_event(defines.events.on_player_created, oxygen.on_player_created)
+script.on_event(defines.events.on_player_created, function(event)
+  oxygen.on_player_created(event)
+  diary.on_player_ready(event)
+end)
+-- Выбор происхождения: сразу при входе в игру, а если идёт вступительный ролик — после него.
+script.on_event({ defines.events.on_player_joined_game, defines.events.on_cutscene_cancelled,
+                  defines.events.on_cutscene_finished }, diary.on_player_ready)
 script.on_event(defines.events.on_player_respawned, oxygen.on_player_respawned)
 script.on_event(defines.events.on_player_removed, function(event)
   oxygen.on_player_removed(event)
@@ -88,14 +103,20 @@ for _, e in pairs({ defines.events.on_built_entity, defines.events.on_robot_buil
     diary.on_built(event)
     story.on_built(entity)
     cores.on_built(entity)
+    techtree.on_built(entity)
+    map_markers.on_built(entity)
   end)
 end
 for _, e in pairs({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity,
                     defines.events.script_raised_destroy }) do
-  script.on_event(e, quality_bonus.on_removed)
+  script.on_event(e, function(event)
+    quality_bonus.on_removed(event)
+    techtree.on_removed(event)
+  end)
 end
 script.on_event(defines.events.on_entity_died, function(event)
   quality_bonus.on_removed(event)
+  techtree.on_removed(event)
   diary.on_entity_died(event)
   dungeon.on_entity_died(event)
 end)
@@ -114,13 +135,38 @@ script.on_event(defines.events.on_player_died, function(event)
   dungeon.on_player_died(event)
 end)
 script.on_nth_tick(diary.TICK_INTERVAL, diary.on_tick)
+script.on_nth_tick(121, diary.on_burst_tick)
 script.on_nth_tick(120 + 7, techtree.on_tick)
+script.on_nth_tick(techtree.AUTO_INTERVAL + 1, techtree.on_auto_tick)
+-- Карты планет: метки на разведанных планетах.
+script.on_event(defines.events.on_chunk_charted, map_markers.on_chunk_charted)
+script.on_event(defines.events.on_surface_created, map_markers.on_surface_created)
+script.on_nth_tick(map_markers.SCANNER_CHECK, map_markers.on_scanner_tick)
+-- События на планетах.
+script.on_nth_tick(planet_events.TICK_INTERVAL, planet_events.on_tick)
+script.on_nth_tick(59, planet_events.on_hazard_tick)
+script.on_event(defines.events.on_gui_selection_state_changed, techtree.on_gui_selection_state_changed)
+script.on_event(defines.events.on_entity_settings_pasted, techtree.on_entity_settings_pasted)
 script.on_event(defines.events.on_cargo_pod_finished_descending, diary.on_cargo_pod_finished_descending)
+-- Справочник Space Age+ — страницы в Informatron.
+remote.add_interface("sap-guide", {
+  informatron_menu = guide.informatron_menu,
+  informatron_page_content = guide.informatron_page_content,
+  quality_progress = function(force_name) return guide.quality_progress(game.forces[force_name]) end,
+  biography = function(force_name) return guide.biography(game.forces[force_name]) end,
+  goals = function(force_name) return guide.goals(game.forces[force_name]) end,
+})
+
+-- Интерфейс дневника; функции informatron_* делают его страницей мода Informatron, если тот установлен.
 remote.add_interface("sap-diary", {
+  informatron_menu = diary.informatron_menu,
+  informatron_page_content = diary.informatron_page_content,
+  informatron_page_content_update = diary.informatron_page_content_update,
   add = function(force_name, key)
     local force = game.forces[force_name]
     if force then diary.add(force, key) end
   end,
+  text_key = function(key, background) return diary.text_key(key, background) end,
   check_base = function(force_name) diary.check_base_now(game.forces[force_name]) end,
   entries = function(force_name)
     local result = {}
@@ -142,8 +188,19 @@ remote.add_interface("sap-core", {
     dungeon.on_gui_click(event)
     story.on_gui_click(event)
   end,
+  test_select = function(player_index, element)
+    techtree.on_gui_selection_state_changed({ element = element, player_index = player_index })
+  end,
   test_toggle_diary = function(player_index) diary.toggle({ player_index = player_index }) end,
   test_set_llk_chance = function(value) settings.global["sap-llk-chance"] = { value = value } end, -- luacheck: ignore 122
+  -- Автоматический дешифратор: один цикл машины, её запись и правило выбора.
+  test_auto_step = function(entity)
+    local record = techtree.auto_record(entity)
+    local done = techtree.auto_step(record)
+    return { done = done, status = record.status[1], rule = record.rule, power = record.power and record.power.valid and record.power or nil }
+  end,
+  test_auto_rule = function(entity, rule) techtree.auto_record(entity).rule = rule end,
+  test_pick_rule = function(force_name, options, rule) return techtree.pick_by_rule(game.forces[force_name], options, rule) end,
   decipher = function(force_name, entity, choice, llk_roll)
     local names, message = techtree.test_run(game.forces[force_name], entity, choice, llk_roll)
     return { names = names, message = message }
@@ -152,6 +209,8 @@ remote.add_interface("sap-core", {
   no_delivery_override = function(surface_name, value) no_delivery.set_override(surface_name, value) end,
   check_pod = function(pod) return no_delivery.check_pod(pod, nil) end,
   unlock_tech = function(force_name, tech, quality) techtree.unlock(game.forces[force_name], tech, quality) end,
+  ancients_read = function(force_name) return ancients.read_count(game.forces[force_name]) end,
+  ancients_glyph_of = function(planet) return ancients.glyph_of(planet) end,
   dungeon_generate = function(planet) return dungeon.generate(planet) end,
   dungeon_place_entrance = function(surface_name, position)
     return dungeon.place_entrance(game.get_surface(surface_name), position)
@@ -169,7 +228,8 @@ remote.add_interface("sap-core", {
   dungeon_record = function(planet)
     local r = storage.dungeons and storage.dungeons.planets[planet]
     return r and { surface = r.surface, run = r.run, boss = r.boss, final_cache = r.final_cache,
-                   core_taken = r.core_taken, trap_kind = r.trap_kind }
+                   core_taken = r.core_taken, trap_kind = r.trap_kind,
+                   archive = r.archive, glyph_lock = r.glyph_lock, glyph_needed = r.glyph_needed }
   end,
   dungeon_step_on_traps = function(character, planet)
     return dungeon.step_on_traps(character, storage.dungeons.planets[planet])
@@ -206,6 +266,40 @@ remote.add_interface("sap-core", {
   test_story_gift = function(force_name) story.gift(game.forces[force_name]) end,
   test_story_recharge = function(force_name) story.test_recharge(game.forces[force_name]) end,
   test_set_story_victory = function(value) settings.global["sap-story-victory"] = { value = value } end, -- luacheck: ignore 122
+  -- Замер производительности: один вызов периодического обработчика.
+  bench_tick = function(which)
+    local handlers = {
+      auto_decipherer = techtree.on_auto_tick, scanner = map_markers.on_scanner_tick,
+      planet_events = planet_events.on_tick, hazards = planet_events.on_hazard_tick,
+      diary = diary.on_tick, cores = cores.on_tick, dungeon = dungeon.on_tick, traps = dungeon.on_trap_tick,
+      story = story.on_tick, techtree = techtree.on_tick, quality_rebuild = quality_bonus.on_configuration_changed,
+    }
+    handlers[which]()
+  end,
+  test_set_notifications = function(player_index, value)
+    game.get_player(player_index).mod_settings["sap-notifications"] = { value = value }
+  end,
+  test_notify_allows = function(player_index, level) return notify.allows(game.get_player(player_index), level) end,
+  test_diary_burst = function(player_index)
+    local ps = storage.diary.players[player_index]
+    return ps and ps.burst and ps.burst.count or -1
+  end,
+  test_planet_event = function(name)
+    local site = planet_events.start(name)
+    return site and { position = site.position, surface = site.surface, cache = site.cache } or nil
+  end,
+  test_planet_event_hazards = function() return #storage.planet_events.hazards end,
+  test_scan = function(entity)
+    local record = map_markers.scanner(entity)
+    return record and { found = map_markers.scan(record), radius = record.radius } or nil
+  end,
+  test_scout = function(force_name, planet)
+    local s = storage.exploration and storage.exploration[game.forces[force_name].index]
+    if s then s.scouted[planet], s.found[planet] = true, true end
+    map_markers.on_scouted(game.forces[force_name], planet)
+  end,
+  test_quality_refresh = function() quality_bonus.on_configuration_changed() end,
+  researched_tiers = function(force_name, tech) return quality_bonus.researched_tiers(game.forces[force_name], tech) end,
   researched_quality = function(force_name, tech) return quality_bonus.researched_quality(game.forces[force_name], tech) end,
 })
 

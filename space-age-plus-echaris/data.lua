@@ -10,6 +10,18 @@ require("prototypes.mechanites")
 require("prototypes.technologies")
 require("prototypes.specials")
 
+-- Карта разведанной планеты: центры захвата — аномалии.
+for _, center in pairs({ "data", "suppression", "assembly", "energy" }) do
+  sap.register_map_marker("sap-center-" .. center, "anomaly")
+end
+
+-- Событие: неизвестный сигнал — тайник механитов под охраной.
+sap.register_planet_event("echaris-signal", {
+  planet = "echaris", interval = { 45, 90 },
+  loot = { { "sap-mechanite-core", 5 }, { "sap-mechanite-scrap", 30 }, { "sap-ancient-fragment", 1 } },
+  guards = { "sap-sentinel", 3 },
+})
+
 -- Хардкор «Без доставки с платформы».
 sap.register_no_delivery("echaris", "sap-hardcore-echaris-no-delivery")
 

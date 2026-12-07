@@ -9,6 +9,13 @@ require("prototypes.planet")
 require("prototypes.content")
 require("prototypes.creatures")
 
+-- Событие: обрушение в пещерах — открылась новая залежь нивалита.
+sap.register_planet_event("nivar-collapse", {
+  planet = "nivar", surface = "nivar-caves", interval = { 45, 90 },
+  deposit = { resource = "sap-nivalite", amount = 3000, radius = 5 },
+  loot = { { "sap-cryolite", 30 } },
+})
+
 -- Хардкор «Без доставки с платформы».
 sap.register_no_delivery("nivar", "sap-hardcore-nivar-no-delivery")
 

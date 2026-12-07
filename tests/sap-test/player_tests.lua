@@ -35,6 +35,14 @@ function player_tests.register(steps, check, finish)
     if p and not p.character then p.create_character() end
   end
 
+  -- Выбор происхождения появляется сам в начале игры.
+  steps[8] = function()
+    local frame = player().gui.screen["sap_origin_frame"]
+    check("player origin: choice shown at game start", frame ~= nil)
+    local buttons = frame and find_all(frame, by_action("diary-background")) or {}
+    check("player origin: four origins offered", #buttons == 4, #buttons)
+  end
+
   steps[10] = function()
     local p = player()
     check("player: test player exists", p ~= nil and p.character ~= nil)
@@ -50,6 +58,74 @@ function player_tests.register(steps, check, finish)
     p.get_inventory(defines.inventory.character_armor).clear()
     p.teleport(storage.pt_spot, vulcanus)
     storage.pt_health = p.character.health
+  end
+
+  -- Гарантированный вход в подземелье отмечается на карте (в игре с игроком разведка идёт).
+  steps[30] = function()
+    local gleba = game.planets.gleba.surface or game.planets.gleba.create_surface()
+    remote.call("sap-core", "dungeon_ensure_entrance", gleba.name)
+    storage.player_guaranteed = remote.call("sap-core", "dungeon_guaranteed", gleba.name)
+  end
+  -- Карта разведанной планеты: ресурсы, опасности и точки интереса отмечаются сами.
+  steps[40] = function()
+    local surface = game.planets.vulcanus.surface or game.planets.vulcanus.create_surface()
+    surface.request_to_generate_chunks({ 0, 0 }, 4)
+    surface.force_generate_chunk_requests()
+    local function put(name, near, force)
+      local pos = surface.find_non_colliding_position(name, near, 40, 1)
+      return pos and surface.create_entity({ name = name, position = pos, force = force })
+    end
+    storage.map_spawner = put("biter-spawner", { 60, 60 }, "enemy")
+    storage.map_wreck = put("sap-data-wreck", { -60, 50 }, "neutral")
+    remote.call("sap-core", "test_scout", player().force.name, "vulcanus")
+  end
+  steps[245] = function()
+    local force = player().force
+    local surface = game.planets.vulcanus.surface
+    local kinds = { resource = 0, danger = 0, poi = 0 }
+    for _, t in pairs(force.find_chart_tags(surface)) do
+      local icon = t.icon or {}
+      if icon.name == "signal-alert" then kinds.danger = kinds.danger + 1
+      elseif icon.name == "sap-data-wreck" then kinds.poi = kinds.poi + 1
+      elseif icon.type == "item" or icon.type == "fluid" then kinds.resource = kinds.resource + 1 end
+    end
+    log("SAP-TEST INFO map markers on vulcanus " .. serpent.line(kinds))
+    check("player map: resources marked on a scouted planet", kinds.resource > 0, serpent.line(kinds))
+    check("player map: danger zone marked", kinds.danger > 0, serpent.line(kinds))
+    check("player map: point of interest marked", kinds.poi > 0, serpent.line(kinds))
+    local own = 0
+    for _, t in pairs(force.find_chart_tags(game.surfaces.nauvis)) do
+      if t.icon and t.icon.name == "signal-alert" then own = own + 1 end
+    end
+    check("player map: no markers on Nauvis", own == 0, own)
+  end
+
+  -- Планетарный сканер: находит обломок в радиусе и отмечает его на карте.
+  steps[100] = function()
+    local surface = game.surfaces.nauvis
+    surface.request_to_generate_chunks({ 120, -120 }, 2)
+    surface.force_generate_chunk_requests()
+    local wpos = surface.find_non_colliding_position("sap-data-wreck", { 120, -120 }, 30, 1)
+    storage.scan_wreck = wpos and surface.create_entity({ name = "sap-data-wreck", position = wpos, force = "neutral" })
+    local spos = surface.find_non_colliding_position("sap-planetary-scanner", { 30, -30 }, 30, 1)
+    storage.scanner = surface.create_entity({ name = "sap-planetary-scanner", position = spos, force = player().force,
+                                              raise_built = true })
+    local r = remote.call("sap-core", "test_scan", storage.scanner)
+    check("player scanner: finds a hidden point", r ~= nil and r.found >= 1, r and r.found)
+    check("player scanner: next search looks further", r ~= nil and r.radius > 160, r and r.radius)
+  end
+  steps[420] = function()
+    local w = storage.scan_wreck
+    local tags = w and w.valid and player().force.find_chart_tags(w.surface,
+      { { w.position.x - 2, w.position.y - 2 }, { w.position.x + 2, w.position.y + 2 } }) or {}
+    check("player scanner: found point marked on the map", #tags == 1, #tags)
+  end
+
+  steps[250] = function()
+    local g = storage.player_guaranteed
+    local tags = g and g.valid and player().force.find_chart_tags(g.surface,
+      { { g.position.x - 2, g.position.y - 2 }, { g.position.x + 2, g.position.y + 2 } }) or {}
+    check("player dungeon: entrance marked on the map", #tags == 1, #tags)
   end
 
   steps[260] = function()
@@ -81,22 +157,148 @@ function player_tests.register(steps, check, finish)
     p.teleport({ 0, 0 }, game.surfaces.nauvis)
   end
 
+  -- Автоматический дешифратор: окно с правилом и состоянием.
+  steps[650] = function()
+    local p = player()
+    if not remote.call("sap-core", "get_setting", "sap-techtree-enabled") then return end
+    local name = "sap-auto-decipherer"
+    local e = p.surface.create_entity({ name = name, force = p.force, raise_built = true,
+                                        position = p.surface.find_non_colliding_position(name, p.position, 20, 1) })
+    p.opened = e
+    local panel = p.gui.relative["sap_techtree_auto"]
+    check("player auto decipherer: panel shown", panel ~= nil and panel.rule ~= nil and panel.status ~= nil)
+    if panel then
+      panel.rule.selected_index = 3
+      remote.call("sap-core", "test_select", p.index, panel.rule)
+      local r = remote.call("sap-core", "test_auto_step", e)
+      check("player auto decipherer: rule saved", r.rule == "expensive", r.rule)
+    end
+    p.opened = nil
+    e.destroy({ raise_destroy = true })
+  end
+
+  -- Дневник помнит планеты: у Вулкануса (игрок был там на шаге 330) своя запись.
+  steps[670] = function()
+    local entries = {}
+    for _, k in pairs(remote.call("sap-diary", "entries", player().force.name)) do entries[k] = true end
+    check("player diary: own entry for the visited planet", entries["visit-vulcanus"] == true)
+    check("player diary: no entry for a planet not visited", entries["visit-aquilo"] == nil)
+    check("player diary: planet entry in the background's voice",
+          remote.call("sap-diary", "text_key", "visit-vulcanus", "explorer") == "visit-vulcanus-explorer")
+  end
+
+  -- Уведомления: настройка игрока и сведение пачки записей дневника.
+  steps[690] = function()
+    local p = player()
+    check("player notify: everything by default", remote.call("sap-core", "test_notify_allows", p.index, 2))
+    remote.call("sap-core", "test_set_notifications", p.index, "important")
+    check("player notify: important only hides minor", not remote.call("sap-core", "test_notify_allows", p.index, 2)
+          and remote.call("sap-core", "test_notify_allows", p.index, 1))
+    remote.call("sap-core", "test_set_notifications", p.index, "none")
+    check("player notify: none still shows danger warnings", remote.call("sap-core", "test_notify_allows", p.index, 0)
+          and not remote.call("sap-core", "test_notify_allows", p.index, 1))
+    remote.call("sap-core", "test_set_notifications", p.index, "all")
+    for _, key in pairs({ "first-reactor", "first-robot", "buildings-1000" }) do
+      remote.call("sap-diary", "add", p.force.name, key)
+    end
+    check("player notify: a burst of entries is merged", remote.call("sap-core", "test_diary_burst", p.index) >= 1,
+          remote.call("sap-core", "test_diary_burst", p.index))
+  end
+
+  -- Справочник в Informatron: прогресс ступеней технологий и легенда меток.
+  steps[680] = function()
+    local p = player()
+    if not remote.call("sap-core", "get_setting", "sap-techtree-enabled") then return end
+    remote.call("sap-core", "unlock_tech", p.force.name, "automation-2", "rare")
+    p.force.technologies["automation-2-sap-uncommon"].researched = true
+    local rows = remote.call("sap-guide", "quality_progress", p.force.name)
+    local row
+    for _, r in pairs(rows) do if r.tech == "automation-2" then row = r end end
+    check("player guide: found technology listed", row ~= nil)
+    if row then
+      check("player guide: tier states", row.states.uncommon == "researched" and row.states.rare == "open"
+            and row.states.epic == "hidden", serpent.line(row.states))
+      check("player guide: total bonus of researched tiers", math.abs(row.total.speed - 0.05) < 0.001, serpent.line(row.total))
+    end
+    remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-tech-quality" })
+    local root = p.gui.screen["informatron"]
+    local grid = root and find(root, function(e) return e.name == "sap_quality_table" end)
+    check("player guide: quality page shows the table", grid ~= nil and #grid.children > 7, grid and #grid.children)
+    remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-map-legend" })
+    root = p.gui.screen["informatron"]
+    local legend = root and find(root, function(e) return e.type == "table" end)
+    check("player guide: map legend page", legend ~= nil and #legend.children == 12, legend and #legend.children)
+    -- Биография: помнит Вулканус и кто высадился первым.
+    local bio = remote.call("sap-guide", "biography", p.force.name)
+    local vulcanus
+    for _, pl in pairs(bio.planets) do if pl.planet == "vulcanus" then vulcanus = pl end end
+    check("player biography: remembers the planet and who landed first", vulcanus ~= nil and vulcanus.player == p.name,
+          serpent.line(bio.planets))
+    -- Статические страницы справочника.
+    for _, page in pairs({ "sap-page-diary", "sap-page-technologies", "sap-page-ancients", "sap-page-maps",
+                           "sap-page-events", "sap-page-messages" }) do
+      remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = page })
+      local text = p.gui.screen["informatron"] and find(p.gui.screen["informatron"], function(e)
+        return e.type == "label" and type(e.caption) == "table" and e.caption[1] == "sap-guide.text_" .. page end)
+      check("player guide: page " .. page, text ~= nil)
+    end
+    -- Текущие цели: список с отметками, первая невыполненная — «дальше».
+    local goals = remote.call("sap-guide", "goals", p.force.name)
+    local keys = {}
+    for _, g in pairs(goals) do keys[g.key] = g end
+    check("player goals: list covers the main lines", keys.tiers and keys.nexus and keys.endings and keys.cores ~= nil,
+          serpent.line(goals))
+    check("player goals: open tier counted", keys.tiers and keys.tiers.done == false, keys.tiers and serpent.line(keys.tiers))
+    remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-goals" })
+    local goals_table = p.gui.screen["informatron"] and find(p.gui.screen["informatron"], function(e) return e.name == "sap_goals_table" end)
+    check("player goals: page shows the goals", goals_table ~= nil and #goals_table.children == 2 * #goals,
+          goals_table and #goals_table.children)
+    remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-biography" })
+    root = p.gui.screen["informatron"]
+    local bio_table = root and find(root, function(e) return e.name == "sap_bio_table" end)
+    check("player biography: page shows the deeds", bio_table ~= nil and #bio_table.children == 22, bio_table and #bio_table.children)
+    if root then root.destroy() end
+  end
+
   -- Дневник -----------------------------------------------------------------------
   steps[700] = function()
     local p = player()
+    -- Дневник — страница в окне Informatron.
+    local function window() return p.gui.screen["informatron"] end
     remote.call("sap-core", "test_toggle_diary", p.index)
-    local frame = p.gui.screen["sap_diary_frame"]
-    check("player diary: window opens", frame ~= nil)
+    local frame = window()
+    check("player diary: informatron opens", frame ~= nil)
     if not frame then return end
+    local content = find(frame, function(e) return e.name == "sap_diary_content" end)
+    check("player diary: diary page shown", content ~= nil)
     local buttons = find_all(frame, by_action("diary-background"))
-    check("player diary: three backgrounds offered", #buttons == 3, #buttons)
+    check("player diary: four backgrounds offered", #buttons == 4, #buttons)
+    check("player origin: start window still waits for a choice", p.gui.screen["sap_origin_frame"] ~= nil)
     if buttons[1] then remote.call("sap-core", "test_click", p.index, buttons[1]) end
-    frame = p.gui.screen["sap_diary_frame"]
-    local list = frame and find(frame, function(e) return e.type == "scroll-pane" end)
+    check("player origin: choosing in the diary closes the start window", p.gui.screen["sap_origin_frame"] == nil)
+    frame = window()
+    local list = frame and find(frame, function(e) return e.name == "sap_diary_content" end)
     check("player diary: entries shown after choosing", list ~= nil and #list.children >= 1,
           list and #list.children)
+    if list then
+      -- Новая запись появляется на открытой странице (Informatron обновляет её раз в секунду).
+      local before = #list.children
+      remote.call("sap-diary", "add", p.force.name, "first-train")
+      remote.call("sap-diary", "informatron_page_content_update",
+                  { player_index = p.index, page_name = "sap-diary", element = list.parent })
+      check("player diary: informatron page updates", #list.children == before + 1, #list.children)
+      -- Первая кнопка — Корпорат: ключевая запись звучит его голосом, обычная — общим текстом.
+      remote.call("sap-diary", "add", p.force.name, "first-rocket")
+      remote.call("sap-diary", "informatron_page_content_update",
+                  { player_index = p.index, page_name = "sap-diary", element = list.parent })
+      local function has_caption(key)
+        return find(list, function(e) return e.type == "label" and type(e.caption) == "table" and e.caption[1] == key end) ~= nil
+      end
+      check("player diary: key entry in the background's voice", has_caption("sap-diary-text.first-rocket-corporate"))
+      check("player diary: ordinary entry uses the shared text", has_caption("sap-diary-text.first-train"))
+    end
     remote.call("sap-core", "test_toggle_diary", p.index)
-    check("player diary: window closes", p.gui.screen["sap_diary_frame"] == nil)
+    check("player diary: window closes", window() == nil)
   end
 
   -- Дешифратор ---------------------------------------------------------------------

@@ -1,16 +1,19 @@
 -- Бонусы технологий по качеству (docs: Вопросы реализации → I3).
--- Технология, открытая и исследованная в лучшем качестве, даёт своим постройкам понемногу
--- продуктивности, скорости и экономии энергии. Бонус передаёт невидимый маяк под каждой
--- постройкой со скрытым модулем своего качества (scripts/quality_bonus.lua).
+-- «Качественное качество»: каждая исследованная ступень технологии (необычная … легендарная)
+-- даёт своим постройкам долю продуктивности, скорости и экономии энергии; доли всех
+-- исследованных ступеней складываются (все четыре = +10% продуктивности, +25% скорости,
+-- −25% энергии). Бонус передаёт невидимый маяк под каждой постройкой: в нём по скрытому
+-- модулю на каждую исследованную ступень (scripts/quality_bonus.lua).
 -- Версии технологий по качеству создаёт data-final-fixes.lua.
 
 local util = require("util")
 
+-- Доля каждой ступени (складываются).
 local BONUS = {
   uncommon = { productivity = 0.02, speed = 0.05, consumption = -0.05 },
-  rare = { productivity = 0.04, speed = 0.10, consumption = -0.10 },
-  epic = { productivity = 0.06, speed = 0.15, consumption = -0.15 },
-  legendary = { productivity = 0.10, speed = 0.25, consumption = -0.25 },
+  rare = { productivity = 0.02, speed = 0.05, consumption = -0.05 },
+  epic = { productivity = 0.02, speed = 0.05, consumption = -0.05 },
+  legendary = { productivity = 0.04, speed = 0.10, consumption = -0.10 },
 }
 
 data:extend({ { type = "module-category", name = "sap-tech-bonus" } })
@@ -51,7 +54,7 @@ beacon.collision_mask = { layers = {} }
 beacon.energy_source = { type = "void" }
 beacon.energy_usage = "1W"
 beacon.supply_area_distance = 0
-beacon.module_slots = 1
+beacon.module_slots = 4
 beacon.allowed_effects = { "productivity", "speed", "consumption" }
 beacon.allowed_module_categories = { "sap-tech-bonus" }
 beacon.distribution_effectivity = 1

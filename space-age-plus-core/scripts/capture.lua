@@ -6,13 +6,19 @@
 local capture = {}
 
 local diary = require("scripts.diary")
+local notify = require("scripts.notify")
 
 local SEARCH_RADIUS = 3
 local CRYOSTORM_FAIL_CHANCE = 0.05
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local registry_cache
 local function registry()
-  local proto = prototypes.mod_data["sap-capturable-nests"]
-  return proto and proto.data or {}
+  if not registry_cache then
+    local proto = prototypes.mod_data["sap-capturable-nests"]
+    registry_cache = proto and proto.data or {}
+  end
+  return registry_cache
 end
 
 local function cryostorm_active()
@@ -48,7 +54,7 @@ function capture.on_script_trigger_effect(event)
   local captive = surface.create_entity({ name = entry.captive, position = nest_position, force = force })
   if captive then
     diary.add(force, "capture-sa")
-    force.print({ "sap-capture.captured", { "entity-name." .. entry.captive },
+    notify.force(force, { "sap-capture.captured", { "entity-name." .. entry.captive },
                   string.format("[gps=%d,%d,%s]", nest_position.x, nest_position.y, surface.name) })
   end
 end

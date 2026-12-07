@@ -146,4 +146,98 @@ function progression.audit(force, excluded)
   return stuck, rounds
 end
 
+-- Предметы и рецепты --------------------------------------------------------------------------
+
+-- Предметы, которые выдаёт скрипт (обломки, хранилища, подземелья, дешифратор) — источник в коде.
+local SCRIPT_ITEMS = {
+  ["sap-alien-data"] = "хранилища, тайники, анализатор", ["sap-alien-data-decrypted"] = "дешифратор",
+  ["sap-ancient-core"] = "последний тайник подземелья", ["sap-ancient-key"] = "Хранитель (добыча)",
+  ["sap-ancient-fragment"] = "тайники, архивы, хранилища, анализатор", ["sap-ancient-relic"] = "стражи подземелий",
+}
+local SCRIPT_PREFIXES = { "sap-data-card-", "sap-ancient-core-", "sap-ancient-glyph-" }
+
+local function script_source(name)
+  if SCRIPT_ITEMS[name] then return true end
+  for _, prefix in pairs(SCRIPT_PREFIXES) do
+    if string.sub(name, 1, #prefix) == prefix then return true end
+  end
+  return false
+end
+
+--- Источники предметов и жидкостей: рецепты (кроме переработки), ресурсы, добыча с существ и
+--- деревьев, порча, сгорание, запуск ракет, жидкости морей.
+local function all_sources()
+  local items, fluids = {}, {}
+  local function add(product)
+    if product.type == "fluid" then fluids[product.name] = true else items[product.name] = true end
+  end
+  for _, recipe in pairs(prototypes.recipe) do
+    local recycling = false
+    for _, c in pairs(recipe.categories or { recipe.category }) do
+      if c == "recycling" or c == "recycling-or-hand-crafting" then recycling = true end
+    end
+    if not recycling then
+      for _, product in pairs(recipe.products) do add(product) end
+    end
+  end
+  for _, entity in pairs(prototypes.entity) do
+    -- Добыча с любой сущности (руда, деревья, обломки астероидов, обломки ракет), кроме разбора
+    -- постройки обратно в её же предмет — это не источник.
+    local m = entity.mineable_properties
+    for _, product in pairs(m and m.products or {}) do
+      local item = product.type ~= "fluid" and prototypes.item[product.name]
+      local own = item and item.place_result and item.place_result.name == entity.name
+      if not own then add(product) end
+    end
+    for _, loot in pairs(entity.loot or {}) do items[loot.item or loot.name or ""] = true end
+  end
+  -- Обломки астероидов (их подбирает сборщик на платформе) — отдельный вид прототипов.
+  for _, chunk in pairs(prototypes.asteroid_chunk or {}) do
+    local m = chunk.mineable_properties
+    for _, product in pairs(m and m.products or {}) do add(product) end
+  end
+  for _, item in pairs(prototypes.item) do
+    if item.spoil_result then items[item.spoil_result.name] = true end
+    if item.burnt_result then items[item.burnt_result.name] = true end
+    for _, product in pairs(item.rocket_launch_products or {}) do add(product) end
+  end
+  for _, tile in pairs(prototypes.tile) do
+    if tile.fluid then fluids[tile.fluid.name] = true end
+  end
+  return items, fluids
+end
+
+--- Предметы и жидкости Space Age+, которые нужны рецептам или технологиям, но взять их негде,
+--- и рецепты Space Age+, которые ничем не открываются. Возвращает список проблем.
+--- @param no_script boolean|nil не считать источниками предметы из скриптов (для самопроверки)
+function progression.audit_items(no_script)
+  local items, fluids = all_sources()
+  local problems = {}
+  local seen = {}
+  local function need(kind, name, where)
+    if string.sub(name, 1, 4) ~= "sap-" or seen[kind .. name] then return end
+    seen[kind .. name] = true
+    local ok = kind == "fluid" and fluids[name] or kind ~= "fluid" and (items[name] or not no_script and script_source(name))
+    if not ok then problems[#problems + 1] = kind .. " " .. name .. " (нужен для " .. where .. ")" end
+  end
+  local unlocked = {}
+  for _, tech in pairs(prototypes.technology) do
+    for _, effect in pairs(tech.effects) do
+      if effect.type == "unlock-recipe" then unlocked[effect.recipe] = true end
+    end
+    for _, ingredient in pairs(tech.research_unit_ingredients) do need("item", ingredient.name, tech.name) end
+  end
+  for name, recipe in pairs(prototypes.recipe) do
+    if not recipe.hidden then
+      for _, ingredient in pairs(recipe.ingredients) do need(ingredient.type, ingredient.name, name) end
+      local ours = string.sub(name, 1, 4) == "sap-"
+      if ours and not recipe.enabled and not unlocked[name] then
+        problems[#problems + 1] = "recipe " .. name .. " ничем не открывается"
+      end
+    end
+  end
+  table.sort(problems)
+  return problems
+end
+
 return progression
