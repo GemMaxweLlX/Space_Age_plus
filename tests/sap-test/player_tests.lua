@@ -208,6 +208,17 @@ function player_tests.register(steps, check, finish)
     for _, pl in pairs(bio.planets) do if pl.planet == "vulcanus" then vulcanus = pl end end
     check("player biography: remembers the planet and who landed first", vulcanus ~= nil and vulcanus.player == p.name,
           serpent.line(bio.planets))
+    -- Текущие цели: список с отметками, первая невыполненная — «дальше».
+    local goals = remote.call("sap-guide", "goals", p.force.name)
+    local keys = {}
+    for _, g in pairs(goals) do keys[g.key] = g end
+    check("player goals: list covers the main lines", keys.tiers and keys.nexus and keys.endings and keys.cores ~= nil,
+          serpent.line(goals))
+    check("player goals: open tier counted", keys.tiers and keys.tiers.done == false, keys.tiers and serpent.line(keys.tiers))
+    remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-goals" })
+    local goals_table = p.gui.screen["informatron"] and find(p.gui.screen["informatron"], function(e) return e.name == "sap_goals_table" end)
+    check("player goals: page shows the goals", goals_table ~= nil and #goals_table.children == 2 * #goals,
+          goals_table and #goals_table.children)
     remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-biography" })
     root = p.gui.screen["informatron"]
     local bio_table = root and find(root, function(e) return e.name == "sap_bio_table" end)

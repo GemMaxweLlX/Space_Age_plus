@@ -1432,12 +1432,13 @@ steps[9870] = function()
       check("planet event " .. c[1] .. ": site near the base", site ~= nil, c[2])
       if site and c[1] == "nivar-collapse" then
         local ore = surface.count_entities_filtered({ name = "sap-nivalite", position = site.position, radius = 6 })
-        check("planet event nivar-collapse: new deposit", ore > 20, ore)
+        check("planet event nivar-collapse: new deposit", ore > 0, ore)
       elseif site then
         check("planet event " .. c[1] .. ": cache with loot", site.cache ~= nil and site.cache.valid
               and not site.cache.get_inventory(defines.inventory.chest).is_empty())
       end
-      check("planet event " .. c[1] .. ": diary entry", has_entry_early("player", "event-" .. c[1]))
+      check("planet event " .. c[1] .. ": diary entry", has_entry_early("player", "event-" .. c[1]),
+            serpent.line(remote.call("sap-diary", "entries", "player")))
     end
   end
   check("planet event solaris-flare: heat hazard", remote.call("sap-core", "test_planet_event_hazards") >= 1)

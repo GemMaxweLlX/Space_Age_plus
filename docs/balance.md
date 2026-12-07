@@ -20,6 +20,7 @@
 | Древний узел (`sap-ancient-nexus`) | 1000 | 60 | red, green, blue, space, pioneer, tectonic, ionic, symbiotic, cryostasis, thermal, cybernetic, hydro, deep | sap-alien-resonance, sap-cryostasis-science-pack, sap-cybernetic-science-pack, sap-deep-science-pack, sap-hydro-science-pack, sap-ionic-science-pack, sap-pioneer-science-pack, sap-symbiotic-science-pack, sap-tectonic-science-pack, sap-thermal-science-pack, space-science-pack |
 | Древний пьедестал (`sap-ancient-pedestal`) | триггер: scripted |  |  |  |
 | Архивный дешифратор (`sap-archive-decipherer`) | 1000 | 60 | red, green, blue, space, electromagnetic, ionic, symbiotic, cybernetic | sap-planet-discovery-echaris |
+| Анализатор артефактов (`sap-artifact-analyzer`) | 150 | 30 | red, green | advanced-circuit, sap-decipherer |
 | Сборочный автомат Mk2+ (`sap-assembling-machine-mk2plus`) | 1200 | 60 | red, green, blue, space, electromagnetic, ionic, symbiotic, cybernetic | automation-3, sap-planet-discovery-echaris |
 | Автоматический дешифратор (`sap-auto-decipherer`) | 200 | 30 | red, green | advanced-circuit, sap-decipherer |
 | Биолюминесцентные водоросли (`sap-bioluminescent-algae`) | 800 | 60 | red, green, blue, space, agricultural, symbiotic, hydro | sap-sea-salt-preservation |
@@ -74,6 +75,7 @@
 | Открытие Echaris (`sap-planet-discovery-echaris`) | 1000 | 60 | red, green, blue, space, electromagnetic, ionic | electromagnetic-science-pack, sap-ionic-science-pack, sap-oxygen-systems |
 | Открытие Nivar (`sap-planet-discovery-nivar`) | 1500 | 60 | red, green, blue, space, cryogenic, tectonic, ionic, symbiotic, cryostasis | cryogenic-science-pack, sap-cryostasis-science-pack, sap-ionic-science-pack, sap-oxygen-systems, sap-symbiotic-science-pack, sap-tectonic-science-pack |
 | Открытие Solaris (`sap-planet-discovery-solaris`) | 1000 | 60 | red, green, blue, space, metallurgic, tectonic | metallurgic-science-pack, sap-oxygen-systems, sap-tectonic-science-pack |
+| Планетарный сканер (`sap-planetary-scanner`) | 200 | 30 | red, green | advanced-circuit, sap-telescope |
 | Плазменный карабин (`sap-plasma-carbine`) | 600 | 60 | red, green, blue, space, electromagnetic, ionic, symbiotic, cybernetic | military-3, sap-planet-discovery-echaris |
 | Башня-ретранслятор энергии (`sap-power-relay-tower`) | 800 | 60 | red, green, blue, space, electromagnetic, ionic, symbiotic, cybernetic | electric-energy-distribution-2, sap-planet-discovery-echaris |
 | Радар Mk2 (`sap-radar-mk2`) | 500 | 60 | red, green, blue, space, electromagnetic, ionic, symbiotic, cybernetic | radar, sap-planet-discovery-echaris |
@@ -119,6 +121,7 @@
 | Древний узел (`sap-ancient-nexus`) | 60 | 50 processing-unit, 10 sap-pioneer-science-pack, 10 sap-tectonic-science-pack, 10 sap-ionic-science-pack, 10 sap-symbiotic-science-pack, 10 sap-cryostasis-science-pack, 10 sap-thermal-science-pack, 10 sap-cybernetic-science-pack, 10 sap-hydro-science-pack, 10 sap-deep-science-pack, 100 refined-concrete | 1 sap-ancient-nexus |  |
 | Древний пьедестал (`sap-ancient-pedestal`) | 10 | 20 steel-plate, 10 advanced-circuit | 1 sap-ancient-pedestal |  |
 | `sap-aquara-food` | 4 | 1 bioflux, 2 sap-green-algae, 1 sap-sea-salt | 2 sap-aquara-food |  |
+| Анализатор артефактов (`sap-artifact-analyzer`) | 10 | 10 advanced-circuit, 1 sap-decipherer, 1 assembling-machine-2 | 1 sap-artifact-analyzer |  |
 | Сборочный автомат Mk2+ (`sap-assembling-machine-mk2plus`) | 10 | 2 sap-mechanite-core, 5 superconductor, 1 assembling-machine-3 | 1 sap-assembling-machine-mk2plus |  |
 | Атмосферный коллектор (`sap-atmospheric-collector`) | 5 | 10 steel-plate, 10 electronic-circuit, 10 pipe | 1 sap-atmospheric-collector |  |
 | Автоматический дешифратор (`sap-auto-decipherer`) | 10 | 10 steel-plate, 10 advanced-circuit, 1 sap-decipherer, 2 fast-inserter | 1 sap-auto-decipherer |  |
@@ -231,6 +234,7 @@
 | Кислородный баллон (`sap-oxygen-tank-equipment`) | 5 | 10 steel-plate, 2 advanced-circuit, 5 pipe | 1 sap-oxygen-tank-equipment |  |
 | `sap-petroleum-gas-cistern` | 1 | 1 sap-cistern, 500 petroleum-gas | 1 sap-petroleum-gas-cistern |  |
 | Колба первопроходца (`sap-pioneer-science-pack`) | 10 | 1 raw-fish, 2 steel-plate, 2 advanced-circuit | 2 sap-pioneer-science-pack | pressure 1000-1000 |
+| Планетарный сканер (`sap-planetary-scanner`) | 10 | 20 steel-plate, 20 advanced-circuit, 2 radar | 1 sap-planetary-scanner |  |
 | Плазменный карабин (`sap-plasma-carbine`) | 10 | 1 sap-mechanite-core, 5 supercapacitor, 1 submachine-gun | 1 sap-plasma-carbine |  |
 | Башня-ретранслятор энергии (`sap-power-relay-tower`) | 10 | 4 sap-nivalite, 5 sap-mechanite-scrap, 2 big-electric-pole | 1 sap-power-relay-tower |  |
 | Помпа Mk2 (`sap-pump-mk2`) | 10 | 2 electric-engine-unit, 5 tungsten-plate, 1 pump | 1 sap-pump-mk2 |  |
@@ -239,6 +243,7 @@
 | Радиатор охлаждения (`sap-radiator`) | 4 | 2 sap-heat-resistant-alloy, 2 heat-pipe | 1 sap-radiator |  |
 | Радиатор Mk2 (`sap-radiator-mk2`) | 10 | 4 sap-heat-resistant-crystal, 2 sap-radiator | 1 sap-radiator-mk2 |  |
 | Захватчик луча (`sap-ray-catcher`) | 10 | 10 sap-heat-resistant-crystal, 20 sap-heat-resistant-alloy, 1 lightning-collector | 1 sap-ray-catcher |  |
+| Анализ реликвий (`sap-relic-analysis`) | 20 | 5 sap-ancient-relic | 1 sap-alien-data, 1 sap-ancient-fragment, 1 sap-data-card-alien |  |
 | Роботодок Mk2 (`sap-roboport-mk2`) | 10 | 5 sap-nivalite, 2 sap-mechanite-core, 1 roboport | 1 sap-roboport-mk2 |  |
 | Солёные водоросли (`sap-salted-algae`) | 2 | 4 sap-green-algae, 1 sap-sea-salt | 4 sap-salted-algae |  |
 | Питательные вещества из солёных водорослей (`sap-salted-algae-nutrients`) | 2 | 2 sap-salted-algae | 3 nutrients |  |
@@ -318,13 +323,16 @@
 | Бездна (`sap-abyss`) | spider-unit | 5000 |  |  |
 | Аккумулятор Mk2 (`sap-accumulator-mk2`) | accumulator | 150 | 900 |  |
 | Хранилище древней расы (`sap-alien-vault`) | container | 600 |  |  |
+| Архив древних (`sap-ancient-archive`) | container | 100 |  |  |
 | Древний тайник (`sap-ancient-cache`) | container | 350 |  |  |
 | Древняя дверь (`sap-ancient-door`) | simple-entity-with-owner | 50 |  |  |
+| Замок со знаком (`sap-ancient-glyph-lock`) | container | 350 |  |  |
 | Ключевой замок (`sap-ancient-key-lock`) | container | 350 |  |  |
 | Древний узел (`sap-ancient-nexus`) | container | 600 |  |  |
 | Древний пьедестал (`sap-ancient-pedestal`) | container | 350 |  |  |
 | Энергетический замок (`sap-ancient-power-lock`) | assembling-machine | 300 | 1000 | 1 |
 | Древняя ловушка (`sap-ancient-trap`) | simple-entity-with-owner | 100 |  |  |
+| Анализатор артефактов (`sap-artifact-analyzer`) | assembling-machine | 350 | 400 | 1 |
 | Сборочный автомат Mk2+ (`sap-assembling-machine-mk2plus`) | assembling-machine | 400 | 375 | 2.5 |
 | Атмосферный коллектор (`sap-atmospheric-collector`) | assembling-machine | 300 | 210 | 1 |
 | Автоматический дешифратор (`sap-auto-decipherer`) | container | 400 |  |  |
@@ -360,6 +368,7 @@
 | Электропечь Mk2 (`sap-electric-furnace-mk2`) | furnace | 350 | 126 | 3 |
 | Электромагнитная турель (`sap-em-turret`) | electric-turret | 1000 | 1200 |  |
 | Зенитная ЭМИ-пушка (`sap-emp-flak-cannon`) | ammo-turret | 1500 |  |  |
+| Место события (`sap-event-cache`) | container | 350 |  |  |
 | Упавший обломок (`sap-fallen-debris`) | simple-entity-with-owner | 50 |  |  |
 | Огнеупорная стена (`sap-fireproof-wall`) | wall | 1050 |  |  |
 | Силовой барьер (`sap-force-barrier`) | accumulator | 150 | 2000 |  |
@@ -378,6 +387,7 @@
 | Лифт между слоями (`sap-nivar-elevator`) | linked-container | 100 |  |  |
 | Распределитель кислорода (`sap-oxygen-distributor`) | assembling-machine | 300 | 210 | 1 |
 | Генератор кислорода (`sap-oxygen-generator`) | assembling-machine | 300 | 210 | 1 |
+| Планетарный сканер (`sap-planetary-scanner`) | radar | 250 | 1000 |  |
 | Башня-ретранслятор энергии (`sap-power-relay-tower`) | electric-pole | 150 |  |  |
 | Помпа Mk2 (`sap-pump-mk2`) | pump | 180 | 29 |  |
 | Нефтекачалка Mk2 (`sap-pumpjack-mk2`) | mining-drill | 200 | 70 |  |
@@ -430,7 +440,8 @@
 | Кислород: радиус пузыря распределителя (`sap-oxygen-distributor-radius`) | startup | 16 | 8 … 64 |
 | Кислород: включить систему (`sap-oxygen-enabled`) | runtime-global | True |  |
 | Кислород: объём баллона (`sap-oxygen-tank-size`) | runtime-global | medium | small, medium, large |
-| Набор настроек Space Age+ (`sap-preset`) | startup | hardcore | custom, casual, standard, hardcore |
+| События на планетах (`sap-planet-events`) | runtime-global | True |  |
+| Набор настроек Space Age+ (`sap-preset`) | startup | custom | custom, casual, standard, hardcore |
 | Solaris: лучей коронарной массы (макс.) (`sap-solaris-coronal-rays`) | startup | 3 | 1 … 5 |
 | Перезарядка Древнего узла, мин (`sap-story-recharge-minutes`) | runtime-global | 30 | 0 … 240 |
 | Экран победы после концовки (`sap-story-victory`) | runtime-global | True |  |
@@ -469,6 +480,7 @@
 | condensing.lua | `ENERGY_PER_STEAM` | 97000 |  |
 | condensing.lua | `SEARCH_RADIUS` | 6 | от центра; турбина 3×5, поэтому с запасом |
 | diary.lua | `AWAY_TICKS` | 432000 |  |
+| diary.lua | `CLOSE_CALL_COOLDOWN` | 600 | «чуть не погиб» считается не чаще раза в 10 секунд на игрока |
 | diary.lua | `INFORMATRON_WIDTH` | 840 | шириной 940: под текст остаётся ~840. |
 | diary.lua | `AUTONOMOUS_MACHINES` | 30 |  |
 | diary.lua | `DEADLOCK_MACHINES` | 10 |  |
@@ -478,13 +490,16 @@
 | exploration.lua | `FIND_CHANCE` | 0.5 |  |
 | exploration.lua | `FIND_CHANCE_HARDCORE` | 0.25 |  |
 | exploration.lua | `LAUNCHES_NORMAL` | 10 |  |
+| guide.lua | `WIDTH` | 840 |  |
 | map_markers.lua | `SCOUT_RADIUS` | 192 | клеток вокруг центра, которые спутник разведывает сразу |
 | map_markers.lua | `MIN_RESOURCE_TILES` | 8 | ресурс отмечается, если в участке столько его клеток |
 | map_markers.lua | `MAX_TAGS` | 300 | меток на планету у одной команды, не больше |
+| map_markers.lua | `SCAN_INTERVAL` | 18000 | один поиск в 5 минут |
 | oxygen.lua | `EMERGENCY_SECONDS` | 30 | Запас экстренной системы модульной брони, секунд. |
 | oxygen.lua | `STRICT_MULTIPLIER` | 3 |  |
 | oxygen.lua | `REFILL_PER_SECOND` | 20 | Сколько секунд дыхания восполняется за секунду внутри пузыря. |
 | oxygen.lua | `RESPAWN_GRACE_TICKS` | 3600 | Без этого на планете без воздуха возрождение заканчивалось бы новой смертью. |
+| planet_events.lua | `SITE_LIFETIME` | 108000 |  |
 | story.lua | `UNITY_AFTER` | 2 | сколько разных концовок нужно для секретной |
 | story.lua | `ESCORT` | 4 | союзных стражей у узла после Пробуждения |
 | story.lua | `GIFT_TICKS` | 108000 | дар древних раз в 30 минут |

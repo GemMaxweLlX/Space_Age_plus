@@ -199,6 +199,18 @@ function exploration.on_research_finished(event)
   if name == MK1 then sync_force(event.research.force) end
 end
 
+--- Состояние разведки команды (для страницы целей).
+function exploration.status(force)
+  local s = force_state(force)
+  local total, found, scouted = 0, 0, 0
+  for planet in pairs(explorable()) do
+    total = total + 1
+    if s.found[planet] then found = found + 1 end
+    if s.scouted[planet] then scouted = scouted + 1 end
+  end
+  return { telescope = s.telescope, total = total, found = found, scouted = scouted, launches = s.launches }
+end
+
 --- Разведана ли планета командой. Планеты вне системы разведки считаются разведанными.
 function exploration.is_scouted(force, planet)
   if not explorable()[planet] then return true end

@@ -3,15 +3,20 @@
 --   sap-tech-quality — прогресс «качественного качества»: ступени каждой найденной технологии
 --                      (скрыта / открыта / исследована), бонус ступени и суммарный;
 --   sap-map-legend   — легенда меток на картах планет;
---   sap-biography    — биография героя: история прохождения голосом его происхождения.
+--   sap-biography    — биография героя: история прохождения голосом его происхождения;
+--   sap-goals        — текущие цели: что сделано и какой следующий шаг.
 
 local diary = require("scripts.diary")
 local ancients = require("scripts.ancients")
+local exploration = require("scripts.exploration")
+local cores = require("scripts.cores")
+local story = require("scripts.story")
 
 local guide = {}
 
 local PAGE_MAIN, PAGE_QUALITY, PAGE_LEGEND = "sap-guide", "sap-tech-quality", "sap-map-legend"
 local PAGE_BIO = "sap-biography"
+local PAGE_GOALS = "sap-goals"
 local TIERS = { "normal", "uncommon", "rare", "epic", "legendary" }
 local WIDTH = 840
 
@@ -192,8 +197,70 @@ local function biography_page(player, element)
   paragraph(element, { bio.finished and ("sap-guide.bio-end-" .. voice) or ("sap-guide.bio-ongoing-" .. voice) })
 end
 
+-- Текущие цели --------------------------------------------------------------------------------
+
+--- Цели команды: { key, done, params } по порядку прохождения (для страницы и тестов).
+function guide.goals(force)
+  local goals = {}
+  local function add(key, done, ...) goals[#goals + 1] = { key = key, done = done, params = { ... } } end
+  local ex = exploration.status(force)
+  if ex.total > 0 then
+    add("telescope", ex.telescope)
+    add("explore", ex.scouted >= ex.total, ex.scouted, ex.total)
+  end
+  local rows = guide.quality_progress(force)
+  local open = 0
+  for _, row in pairs(rows) do
+    for tier, st in pairs(row.states) do
+      if tier ~= "normal" and st == "open" then open = open + 1 end
+    end
+  end
+  add("tiers", open == 0, open)
+  local seen = diary.memory(force).seen
+  local total_cores = table_size(cores.registry())
+  if total_cores > 0 and settings.startup["sap-dungeons-enabled"].value then
+    add("cores", count_prefix(seen, "story-core-") >= total_cores, count_prefix(seen, "story-core-"), total_cores)
+    add("records", ancients.read_count(force) >= ancients.FRAGMENTS, ancients.read_count(force), ancients.FRAGMENTS)
+  end
+  local complete, missing = cores.nexus_complete(force)
+  local names = { "" }
+  for i, planet in ipairs(missing) do
+    if i > 1 then names[#names + 1] = ", " end
+    names[#names + 1] = { "space-location-name." .. planet }
+  end
+  add("nexus", complete, #missing, names)
+  local endings = #story.endings_of(force)
+  add("endings", endings >= 4, endings, 4)
+  return goals
+end
+
+local function goals_page(player, element)
+  paragraph(element, { "sap-guide.goals-intro" })
+  local grid = element.add({ type = "table", name = "sap_goals_table", column_count = 2 })
+  grid.style.horizontal_spacing = 12
+  grid.style.vertical_spacing = 8
+  local next_found = false
+  for _, goal in ipairs(guide.goals(player.force)) do
+    local mark
+    if goal.done then
+      mark = { "", "[color=green]", { "sap-guide.goal-done" }, "[/color]" }
+    elseif not next_found then
+      mark = { "", "[color=yellow]", { "sap-guide.goal-next" }, "[/color]" }
+      next_found = true
+    else
+      mark = { "", "[color=grey]", { "sap-guide.goal-later" }, "[/color]" }
+    end
+    grid.add({ type = "label", caption = mark })
+    local caption = { "sap-guide.goal-" .. goal.key .. (goal.done and "-done" or "") }
+    for _, p in ipairs(goal.params) do caption[#caption + 1] = p end
+    local label = grid.add({ type = "label", caption = caption })
+    label.style.single_line = false
+    label.style.maximal_width = WIDTH - 120
+  end
+end
+
 function guide.informatron_menu()
-  return { [PAGE_QUALITY] = 1, [PAGE_LEGEND] = 1, [PAGE_BIO] = 1 }
+  return { [PAGE_GOALS] = 1, [PAGE_QUALITY] = 1, [PAGE_LEGEND] = 1, [PAGE_BIO] = 1 }
 end
 
 function guide.informatron_page_content(data)
@@ -208,6 +275,8 @@ function guide.informatron_page_content(data)
     legend_page(element)
   elseif data.page_name == PAGE_BIO then
     biography_page(player, element)
+  elseif data.page_name == PAGE_GOALS then
+    goals_page(player, element)
   end
 end
 

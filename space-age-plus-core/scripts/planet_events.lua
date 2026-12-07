@@ -65,12 +65,23 @@ function planet_events.start(name)
   if not surface then return nil end
   local force, anchor = base_on(surface)
   if not force then return nil end
-  local angle = math.random() * 2 * math.pi
-  local distance = SITE_MIN + math.random() * (SITE_MAX - SITE_MIN)
-  local target = { x = anchor.position.x + math.cos(angle) * distance, y = anchor.position.y + math.sin(angle) * distance }
-  surface.request_to_generate_chunks(target, 1)
-  surface.force_generate_chunk_requests()
-  local position = surface.find_non_colliding_position(SITE_ENTITY, target, 32, 1)
+  -- Несколько попыток: на случайной карте рядом бывает вода, скалы или чужая руда.
+  -- Для залежи выбирается место, где меньше всего чужой руды.
+  local position, best
+  for _ = 1, 10 do
+    local angle = math.random() * 2 * math.pi
+    local distance = SITE_MIN + math.random() * (SITE_MAX - SITE_MIN)
+    local target = { x = anchor.position.x + math.cos(angle) * distance, y = anchor.position.y + math.sin(angle) * distance }
+    surface.request_to_generate_chunks(target, 1)
+    surface.force_generate_chunk_requests()
+    local candidate = surface.find_non_colliding_position(SITE_ENTITY, target, 32, 1)
+    if candidate then
+      local crowd = def.deposit and surface.count_entities_filtered({ type = "resource", position = candidate,
+                                                                      radius = (def.deposit.radius or 4) + 1 }) or 0
+      if not best or crowd < best then position, best = candidate, crowd end
+      if crowd == 0 then break end
+    end
+  end
   if not position then return nil end
   local site = { name = name, surface = surface.name, position = position, expires = game.tick + SITE_LIFETIME,
                  force = force.index }
