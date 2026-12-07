@@ -9,6 +9,7 @@
 local diary = require("scripts.diary")
 local sap_settings = require("sap_settings")
 local cores = require("scripts.cores")
+local ancients = require("scripts.ancients")
 
 local dungeon = {}
 
@@ -291,7 +292,14 @@ local function fill_cache(cache, depth, final, planet, run)
   local count = final and (2 + math.min(2, run or 0)) or 1
   inventory.insert({ name = "sap-data-card-alien", count = count, quality = quality })
   inventory.insert({ name = "sap-alien-data", count = count })
-  if final and planet then inventory.insert({ name = cores.item_of(planet), count = 1 }) end
+  inventory.insert({ name = "sap-ancient-relic", count = final and 5 or 2 })
+  if final and planet then
+    -- Ядро — только в первой экспедиции; знак планеты и фрагмент записи — в каждой.
+    if (run or 0) == 0 then inventory.insert({ name = cores.item_of(planet), count = 1 }) end
+    local glyph = ancients.glyph_of(planet)
+    if glyph then inventory.insert({ name = glyph, count = 1 }) end
+    inventory.insert({ name = "sap-ancient-fragment", count = 1 })
+  end
 end
 
 local function seed_for(planet)
@@ -361,6 +369,8 @@ function dungeon.generate(planet)
 
   local exit = place(surface, EXIT, rooms[1].x, rooms[1].y - 3)
   if exit then exit.destructible = false end
+  -- Загадка: архив в первом зале открывается знаком другой планеты.
+  ancients.place_archive(record, surface, place, rooms[1])
 
   local deepest, deepest_room = 0, 1
   for i, r in pairs(rooms) do
@@ -603,6 +613,14 @@ function dungeon.on_tick()
       end
     end
   end
+  -- Архивы: вставлен нужный знак — архив открылся.
+  for planet, record in pairs(s.planets) do
+    if record.glyph_lock and ancients.check_archive(record) then
+      local surface = game.get_surface(record.surface)
+      for _, force in pairs(forces_on(surface)) do force.print({ "sap-ancients.archive-opened" }) end
+      notify("archive", planet, surface)
+    end
+  end
   -- Смотритель погиб — появляется тайник последнего зала.
   for planet, record in pairs(s.planets) do
     if record.final_pos and not record.final_cache and not (record.boss and record.boss.valid) then
@@ -611,7 +629,7 @@ function dungeon.on_tick()
         local cache = place(surface, CACHE, record.final_pos.x, record.final_pos.y, "neutral", 10)
         if cache then
           cache.destructible = false
-          fill_cache(cache, record.final_depth or 1, true, (record.run or 0) == 0 and planet or nil, record.run or 0)
+          fill_cache(cache, record.final_depth or 1, true, planet, record.run or 0)
           record.final_cache = cache
           record.core_item = cores.item_of(planet)
           surface.print({ "sap-dungeon.warden-down" })
@@ -755,6 +773,12 @@ end
 
 function dungeon.on_gui_opened(event)
   local entity = event.entity
+  if entity and entity.valid and entity.name == "sap-ancient-glyph-lock" then
+    local player = game.get_player(event.player_index)
+    local record = state().planets[dungeon.planet_of_dungeon(entity.surface) or ""]
+    if player then ancients.on_lock_opened(player, record) end
+    return
+  end
   if not (entity and entity.valid and (entity.name == ENTRANCE or entity.name == EXIT)) then return end
   local player = game.get_player(event.player_index)
   if not player then return end
@@ -797,11 +821,19 @@ function dungeon.planet_of_dungeon(surface)
   return s.by_surface and s.by_surface[surface.name]
 end
 
+-- Реликвии со стражей подземелий (для анализатора артефактов).
+local RELICS = { [WARDEN] = 10, [KEEPER] = 3 }
+
 function dungeon.on_entity_died(event)
   local entity = event.entity
-  if not (entity and entity.valid and entity.name == KEEPER) then return end
+  if not (entity and entity.valid and entity.force.name == "enemy") then return end
   local planet = dungeon.planet_of_dungeon(entity.surface)
-  if planet and dungeon.on_event then dungeon.on_event("keeper", event.force or game.forces.player, planet) end
+  if not planet then return end
+  if entity.type == "unit" or entity.type == "turret" then
+    entity.surface.spill_item_stack({ position = entity.position,
+                                      stack = { name = "sap-ancient-relic", count = RELICS[entity.name] or 1 } })
+  end
+  if entity.name == KEEPER and dungeon.on_event then dungeon.on_event("keeper", event.force or game.forces.player, planet) end
 end
 
 function dungeon.on_player_died(event)

@@ -1360,6 +1360,65 @@ steps[9780] = function()
   if rec.boss and rec.boss.valid then rec.boss.die() end
 end
 
+-- Древние: знак своей планеты в последнем тайнике, архив открывается знаком другой планеты,
+-- фрагменты читаются в дешифраторе по порядку, стражи оставляют реликвии.
+steps[9790] = function()
+  local rec = remote.call("sap-core", "dungeon_record", "nauvis")
+  check("ancients: archive and glyph lock in the first room", rec.archive ~= nil and rec.archive.valid
+        and rec.glyph_lock ~= nil and rec.glyph_lock.valid)
+  check("ancients: the lock needs another planet's glyph", rec.glyph_needed == "sap-ancient-glyph-nivar", rec.glyph_needed)
+  local vulcanus = remote.call("sap-core", "dungeon_record", "vulcanus")
+  local cache = vulcanus.final_cache and vulcanus.final_cache.get_inventory(defines.inventory.chest)
+  check("ancients: own glyph in the last cache", cache ~= nil and cache.get_item_count("sap-ancient-glyph-vulcanus") == 1)
+  check("ancients: fragment in the last cache", cache ~= nil and cache.get_item_count("sap-ancient-fragment") == 1)
+  if rec.glyph_lock and rec.glyph_lock.valid then
+    rec.glyph_lock.get_inventory(defines.inventory.chest).insert({ name = "sap-ancient-glyph-nivar", count = 1 })
+  end
+  -- Реликвия со стража.
+  local surface = game.get_surface("sap-dungeon-nauvis")
+  local guard = surface.find_entities_filtered({ force = "enemy", type = "unit", limit = 1 })[1]
+  storage.relic_pos = guard and guard.position
+  if guard then guard.die("player") end
+  -- Фрагменты: первый — запись I, второй — запись II и догадка героя.
+  local dec = game.surfaces.nauvis.create_entity({ name = "sap-decipherer", force = "player",
+    position = game.surfaces.nauvis.find_non_colliding_position("sap-decipherer", { -100, -100 }, 40, 1) })
+  dec.get_inventory(defines.inventory.chest).insert({ name = "sap-ancient-fragment", count = 2 })
+  local _, m1 = remote.call("sap-core", "decipher", "player", dec)
+  remote.call("sap-core", "decipher", "player", dec)
+  check("ancients: fragment is deciphered", remote.call("sap-core", "ancients_read", "player") == 2, m1)
+  local entries = {}
+  for _, k in pairs(remote.call("sap-diary", "entries", "player")) do entries[k] = true end
+  check("ancients: records in order with the hero's guess", entries["ancient-1"] and entries["ancient-2"]
+        and entries["ancient-thought-1"] and not entries["ancient-3"])
+end
+
+steps[9860] = function()
+  local rec = remote.call("sap-core", "dungeon_record", "nauvis")
+  local inventory = rec.archive and rec.archive.valid and rec.archive.get_inventory(defines.inventory.chest)
+  check("ancients: the right glyph opens the archive", inventory ~= nil and inventory.get_item_count("sap-ancient-fragment") == 2
+        and not (rec.glyph_lock and rec.glyph_lock.valid))
+  local relics = 0
+  if storage.relic_pos then
+    for _, e in pairs(game.get_surface("sap-dungeon-nauvis").find_entities_filtered({ name = "item-on-ground",
+        position = storage.relic_pos, radius = 3 })) do
+      if e.stack.name == "sap-ancient-relic" then relics = relics + e.stack.count end
+    end
+  end
+  check("ancients: a dungeon guardian leaves a relic", relics >= 1, relics)
+  -- Анализатор артефактов: разбирает реликвии на данные и фрагменты.
+  local recipe = prototypes.recipe["sap-relic-analysis"]
+  local outputs = {}
+  for _, p in pairs(recipe and recipe.products or {}) do outputs[p.name] = true end
+  check("analyzer: relics give data and record fragments", outputs["sap-alien-data"] and outputs["sap-ancient-fragment"])
+  local unlocks = {}
+  for _, e in pairs(prototypes.technology["sap-artifact-analyzer"].effects) do unlocks[e.recipe or ""] = true end
+  check("analyzer: technology unlocks the machine and the recipe", unlocks["sap-artifact-analyzer"] and unlocks["sap-relic-analysis"])
+  local surface = game.surfaces.nauvis
+  local machine = surface.create_entity({ name = "sap-artifact-analyzer", force = "player",
+    position = surface.find_non_colliding_position("sap-artifact-analyzer", { -120, -100 }, 40, 1) })
+  check("analyzer: accepts the relic recipe", machine ~= nil and pcall(machine.set_recipe, "sap-relic-analysis"))
+end
+
 steps[9850] = function()
   local rec = remote.call("sap-core", "dungeon_record", "aquilo")
   local inventory = rec.final_cache and rec.final_cache.get_inventory(defines.inventory.chest)

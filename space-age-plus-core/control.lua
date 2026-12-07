@@ -14,6 +14,7 @@ local events = require("scripts.events")
 local achievements = require("scripts.achievements")
 local map_markers = require("scripts.map_markers")
 local guide = require("scripts.guide")
+local ancients = require("scripts.ancients")
 map_markers.is_scouted = exploration.is_scouted
 exploration.on_scouted = map_markers.on_scouted
 table.insert(events.listeners, achievements.on_event)
@@ -192,6 +193,8 @@ remote.add_interface("sap-core", {
   no_delivery_override = function(surface_name, value) no_delivery.set_override(surface_name, value) end,
   check_pod = function(pod) return no_delivery.check_pod(pod, nil) end,
   unlock_tech = function(force_name, tech, quality) techtree.unlock(game.forces[force_name], tech, quality) end,
+  ancients_read = function(force_name) return ancients.read_count(game.forces[force_name]) end,
+  ancients_glyph_of = function(planet) return ancients.glyph_of(planet) end,
   dungeon_generate = function(planet) return dungeon.generate(planet) end,
   dungeon_place_entrance = function(surface_name, position)
     return dungeon.place_entrance(game.get_surface(surface_name), position)
@@ -209,7 +212,8 @@ remote.add_interface("sap-core", {
   dungeon_record = function(planet)
     local r = storage.dungeons and storage.dungeons.planets[planet]
     return r and { surface = r.surface, run = r.run, boss = r.boss, final_cache = r.final_cache,
-                   core_taken = r.core_taken, trap_kind = r.trap_kind }
+                   core_taken = r.core_taken, trap_kind = r.trap_kind,
+                   archive = r.archive, glyph_lock = r.glyph_lock, glyph_needed = r.glyph_needed }
   end,
   dungeon_step_on_traps = function(character, planet)
     return dungeon.step_on_traps(character, storage.dungeons.planets[planet])

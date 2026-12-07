@@ -8,6 +8,7 @@ local events = {}
 local DIARY = {
   door = "dungeon-door", keeper = "dungeon-keeper", warden = "dungeon-warden", trap = "dungeon-trap",
   death = "dungeon-death", expedition = "dungeon-expedition", pedestal = "dungeon-pedestal",
+  archive = "dungeon-archive",
 }
 
 --- Обработчики других модулей (достижения): function(kind, force, planet, player).

@@ -111,7 +111,16 @@ do
                                   { "sap-core-bonus." .. modifier }, tostring(value) },
         subgroup = "sap-tech-data", order = string.format("d-b%02d", order), stack_size = 10,
       } })
-      registry[planet] = { item = item, modifier = modifier, value = value }
+      -- Знак планеты: открывает архив в подземелье другой планеты (scripts/ancients.lua).
+      local glyph = "sap-ancient-glyph-" .. planet
+      data:extend({ {
+        type = "item", name = glyph,
+        icons = { { icon = "__base__/graphics/icons/coin.png", icon_size = 64, tint = tint } },
+        localised_name = { "item-name.sap-ancient-glyph-of", { "space-location-name." .. planet } },
+        localised_description = { "item-description.sap-ancient-glyph" },
+        subgroup = "sap-tech-data", order = string.format("d-c%02d", order), stack_size = 10,
+      } })
+      registry[planet] = { item = item, modifier = modifier, value = value, glyph = glyph }
     end
   end
   data:extend({ { type = "mod-data", name = "sap-ancient-cores", data = registry } })
@@ -153,6 +162,7 @@ local RED_HIDDEN = {
 local NEVER_HIDDEN = {
   ["sap-decipherer"] = true,
   ["sap-auto-decipherer"] = true,
+  ["sap-artifact-analyzer"] = true,
   ["sap-satellite-mk1"] = true,
   ["sap-satellite-mk2"] = true,
 }

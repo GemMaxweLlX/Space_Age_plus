@@ -21,6 +21,7 @@ local techtree = {}
 local quality_bonus = require("scripts.quality_bonus")
 local diary = require("scripts.diary")
 local dungeon = require("scripts.dungeon")
+local ancients = require("scripts.ancients")
 
 local DECIPHERER = "sap-decipherer"
 local LOGIC_LAB = "sap-logic-lab"
@@ -291,7 +292,16 @@ local function decipher_step(force, entity)
     inventory.insert({ name = "sap-alien-data-decrypted", count = 1 })
     diary.add(force, "first-decryption")
     diary.add(force, "alien-data-after")
-    return { message = { "sap-techtree.alien-decrypted" } }
+    return { message = { "sap-techtree.alien-decrypted" }, decrypted = true }
+  end
+  -- Фрагменты записей древних — тоже первыми: следующая запись по порядку.
+  if count_all(inventory, "sap-ancient-fragment") > 0 then
+    inventory.remove({ name = "sap-ancient-fragment", count = 1 })
+    if ancients.read_fragment(force) then
+      return { message = { "sap-techtree.fragment-read", ancients.read_count(force), ancients.FRAGMENTS }, decrypted = true }
+    end
+    inventory.insert({ name = "sap-alien-data-decrypted", count = 1 })
+    return { message = { "sap-techtree.fragment-known" }, decrypted = true }
   end
   local card = find_card(inventory)
   if not card then return { message = { "sap-techtree.no-card" } } end
@@ -485,8 +495,6 @@ function techtree.auto_step(record)
     return false
   end
   local force = entity.force
-  local inventory = inventory_of(entity)
-  local had_alien = count_all(inventory, "sap-alien-data") > 0
   local result = decipher_step(force, entity)
   if result.pending then
     local pending = result.pending
@@ -499,9 +507,9 @@ function techtree.auto_step(record)
     diary.add(force, "auto-decipherer")
     return true
   end
-  if had_alien then
+  if result.decrypted then
     power.energy = power.energy - AUTO_ENERGY
-    record.status = { "sap-techtree.alien-decrypted" }
+    record.status = result.message
     return true
   end
   record.status = result.message or { "sap-techtree.auto-idle" }
@@ -675,6 +683,7 @@ local function build_vault(item)
   local inventory = vault.get_inventory(defines.inventory.chest)
   inventory.insert({ name = CARD_PREFIX .. "alien", count = 1, quality = quality })
   inventory.insert({ name = "sap-alien-data", count = 1 })
+  inventory.insert({ name = "sap-ancient-fragment", count = 1 })
   for i = 1, GUARDIANS do
     local angle = i * math.pi
     local near = { position.x + math.cos(angle) * 10, position.y + math.sin(angle) * 10 }
