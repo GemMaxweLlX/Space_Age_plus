@@ -136,9 +136,16 @@ function progression.audit(force, excluded)
     end
   end
 
+  -- Технологии, которые выключил другой мод (enabled = false в прототипе), открывает его
+  -- скрипт, а не Space Age+: в каталог они не попадают, проверять их достижимость не нам.
+  local function disabled_elsewhere(name, tech)
+    return not tech.enabled and not catalog[name] and not variants[name] and not discovery[name]
+      and name ~= "sap-satellite-mk1" and name ~= "sap-satellite-mk2"
+  end
+
   local stuck = {}
   for name, tech in pairs(prototypes.technology) do
-    if not researched[name] and not tech.hidden then
+    if not researched[name] and not tech.hidden and not disabled_elsewhere(name, tech) then
       stuck[#stuck + 1] = name
     end
   end

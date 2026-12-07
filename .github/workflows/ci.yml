@@ -71,17 +71,26 @@ jobs:
           curl -fsSL --retry 3 -o ~/factorio-cache/headless.tar.xz \
             "https://factorio.com/get-download/${FACTORIO_VERSION}/headless/linux64"
           python3 -I - ~/factorio-cache <<'PY'
-          import json, os, sys, urllib.parse, urllib.request
+          import json, os, sys, urllib.error, urllib.parse, urllib.request
           out = sys.argv[1]
           mod = json.load(urllib.request.urlopen("https://mods.factorio.com/api/mods/informatron"))
           major_minor = ".".join(os.environ["FACTORIO_VERSION"].split(".")[:2])
           releases = mod["releases"]
           fitting = [r for r in releases if r["info_json"]["factorio_version"] == major_minor]
           rel = (fitting or releases)[-1]
-          q = urllib.parse.urlencode({"username": os.environ["FACTORIO_USERNAME"],
-                                      "token": os.environ["FACTORIO_TOKEN"]})
+          # Секреты, вставленные с переводом строки или пробелом, ломают ссылку — обрезаем.
+          q = urllib.parse.urlencode({"username": os.environ["FACTORIO_USERNAME"].strip(),
+                                      "token": os.environ["FACTORIO_TOKEN"].strip()})
           url = "https://mods.factorio.com" + rel["download_url"] + "?" + q
-          urllib.request.urlretrieve(url, os.path.join(out, rel["file_name"]))
+          req = urllib.request.Request(url, headers={"User-Agent": "space-age-plus-ci"})
+          try:
+              with urllib.request.urlopen(req) as r, open(os.path.join(out, rel["file_name"]), "wb") as f:
+                  f.write(r.read())
+          except urllib.error.HTTPError as e:
+              where = urllib.parse.urlsplit(e.geturl() or url)
+              print(f"Отказ от {where.netloc}{where.path}: {e.read(300)!r}")
+              sys.exit(f"Портал модов ответил {e.code}: проверьте секреты FACTORIO_USERNAME и FACTORIO_TOKEN "
+                       "(имя пользователя factorio.com и токен с factorio.com/profile)")
           print("Informatron", rel["version"])
           PY
 
