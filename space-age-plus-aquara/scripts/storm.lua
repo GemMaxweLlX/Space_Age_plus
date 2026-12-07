@@ -8,6 +8,7 @@
 -- якорь притягивает торнадо: дойдя до якоря, торнадо рассеивается и заряжает его.
 
 local sap_settings = require("__space-age-plus-core__.sap_settings")
+local sap_forces = require("__space-age-plus-core__.sap_forces")
 
 local storm = {}
 
@@ -29,6 +30,7 @@ local LIFETIME = 120 -- проверок
 local DAMAGE_RADIUS = 4
 local DAMAGE = { 20, 40, 70 }
 local ANCHOR_ENERGY = 40000000 -- Дж за пойманное торнадо, умножается на силу
+local TARGET_TYPES = { "assembling-machine", "furnace", "mining-drill", "electric-pole", "container", "accumulator", "radar" }
 
 local function state()
   storage.aquara_storm = storage.aquara_storm or { level = 0, next_change = 0, tornadoes = {}, counter = 0 }
@@ -61,22 +63,22 @@ local function update_level(surface, s)
   s.next_change = game.tick + math.random(LEVEL_MIN_TICKS, LEVEL_MAX_TICKS)
   apply_level(surface, s.level)
   if s.level > 0 then
-    game.forces.player.print({ "sap-aquara.storm-" .. s.level })
+    sap_forces.print({ "sap-aquara.storm-" .. s.level })
   end
 end
 
-local function shielded(surface, position)
+--- Команды, чей работающий щит накрывает точку. Щит защищает только постройки своей команды.
+local function shielded_forces(surface, position)
+  local result = {}
   for _, shield in pairs(surface.find_entities_filtered({ name = SHIELD, position = position, radius = SHIELD_RADIUS })) do
-    if shield.is_connected_to_electric_network() then return true end
+    if shield.is_connected_to_electric_network() then result[shield.force.index] = true end
   end
-  return false
+  return result
 end
 
 local function spawn_tornado(surface, s)
-  local targets = surface.find_entities_filtered({ force = "player", type = { "assembling-machine", "furnace",
-    "mining-drill", "electric-pole", "container", "accumulator", "radar" }, limit = 200 })
-  if #targets == 0 then return end
-  local target = targets[math.random(1, #targets)]
+  local target = sap_forces.random_entity(surface, { type = TARGET_TYPES })
+  if not target then return end
   local angle = math.random() * 2 * math.pi
   local position = {
     x = target.position.x + math.cos(angle) * SPAWN_DISTANCE,
@@ -109,13 +111,13 @@ local function update_tornado(surface, tornado)
 
   surface.create_trivial_smoke({ name = "smoke-fast", position = position })
   surface.create_trivial_smoke({ name = "smoke-fast", position = { position.x + 1, position.y - 1 } })
-  if not shielded(surface, position) then
-    for _, entity in pairs(surface.find_entities_filtered({
-      force = "player", position = position, radius = DAMAGE_RADIUS,
-    })) do
-      if entity.valid and entity.is_entity_with_health and entity.type ~= "character" then
-        entity.damage(DAMAGE[tornado.strength] or DAMAGE[1], "neutral", "physical")
-      end
+  local shielded = shielded_forces(surface, position)
+  for _, entity in pairs(surface.find_entities_filtered({
+    force = sap_forces.player_forces(), position = position, radius = DAMAGE_RADIUS,
+  })) do
+    if entity.valid and entity.is_entity_with_health and entity.type ~= "character"
+        and not shielded[entity.force.index] then
+      entity.damage(DAMAGE[tornado.strength] or DAMAGE[1], "neutral", "physical")
     end
   end
   if distance <= STEP then

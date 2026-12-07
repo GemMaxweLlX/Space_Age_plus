@@ -8,6 +8,7 @@
 
 local diary = require("scripts.diary")
 local notify = require("scripts.notify")
+local sap_forces = require("sap_forces")
 
 local planet_events = {}
 
@@ -48,15 +49,23 @@ local function schedule(name, def)
   state().next[name] = game.tick + math.random(min, max) * 3600
 end
 
---- Команда с постройками на поверхности и случайная её постройка (центр базы для места события).
+--- Случайная постройка любой команды игроков на поверхности (центр базы для места события)
+--- и её команда. Выбор по всем постройкам всех команд, а не по первой найденной команде.
 local function base_on(surface)
-  for _, force in pairs(game.forces) do
-    if #force.players > 0 or force.name == "player" then
-      local list = surface.find_entities_filtered({ force = force, type = BASE_TYPES, limit = 50 })
-      if #list > 0 then return force, list[math.random(1, #list)] end
+  local anchor = sap_forces.random_entity(surface, { type = BASE_TYPES })
+  if anchor then return anchor.force, anchor end
+  return nil
+end
+
+--- Все команды игроков, у которых есть постройки на поверхности.
+local function forces_with_base(surface)
+  local list = {}
+  for _, force in pairs(sap_forces.player_forces()) do
+    if surface.count_entities_filtered({ force = force, type = BASE_TYPES, limit = 1 }) > 0 then
+      list[#list + 1] = force
     end
   end
-  return nil
+  return list
 end
 
 local function gps(surface, p)
@@ -136,10 +145,13 @@ function planet_events.start(name)
 end
 
 local function warn(name, def)
+  -- Опасность бьёт всех на поверхности, поэтому предупреждаются все команды с базой там.
   local surface = surface_of(def)
-  local force = surface and base_on(surface)
-  if not force then return false end
-  notify.force(force, { "sap-events." .. name .. "-warning", def.warning }, notify.CRITICAL)
+  local forces = surface and forces_with_base(surface) or {}
+  if #forces == 0 then return false end
+  for _, force in pairs(forces) do
+    notify.force(force, { "sap-events." .. name .. "-warning", def.warning }, notify.CRITICAL)
+  end
   return true
 end
 

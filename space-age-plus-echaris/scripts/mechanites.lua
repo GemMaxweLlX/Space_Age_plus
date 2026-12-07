@@ -10,6 +10,7 @@
 -- Хардкор «Волны по таймеру»: Механиты атакуют по расписанию.
 
 local sap_settings = require("__space-age-plus-core__.sap_settings")
+local sap_forces = require("__space-age-plus-core__.sap_forces")
 
 local mechanites = {}
 
@@ -55,8 +56,8 @@ end
 -- Генерация зон -----------------------------------------------------------------
 
 local function card_quality(distance)
-  local archive = game.forces.player.technologies["sap-archive-decipherer"]
-  local bonus = archive and archive.researched and 0.2 or 0
+  -- Зоны общие для всех команд: бонус действует, если архив изучила любая команда игроков.
+  local bonus = sap_forces.any_researched("sap-archive-decipherer") and 0.2 or 0
   local roll = math.random() + math.min(distance / 3000, 0.6) + bonus
   return roll > 1.45 and "legendary" or roll > 1.3 and "epic" or roll > 1.1 and "rare"
     or roll > 0.85 and "uncommon" or "normal"
@@ -298,7 +299,7 @@ function mechanites.reclaim(force_now)
       if force_now or game.tick - zone.tick >= RECLAIM_TICKS then
         if place(surface, zone.name, zone.position, 16, "enemy") then
           reclaimed = reclaimed + 1
-          game.forces.player.print({ "sap-mechanites.zone-reclaimed",
+          sap_forces.print({ "sap-mechanites.zone-reclaimed",
             string.format("[gps=%d,%d,%s]", zone.position.x, zone.position.y, SURFACE) })
         end
       else
@@ -316,16 +317,17 @@ function mechanites.on_wave_tick()
   if not surface then return end
   local servers = surface.find_entities_filtered({ name = SERVERS })
   if #servers == 0 then return end
-  local targets = surface.find_entities_filtered({ force = "player", type = { "assembling-machine", "furnace",
-    "mining-drill", "roboport", "electric-pole", "container" }, limit = 200 })
-  if #targets == 0 then return end
-  local server = servers[math.random(1, #servers)]
-  local target = targets[math.random(1, #targets)].position
+  local victim = sap_forces.random_entity(surface, { type = { "assembling-machine", "furnace",
+    "mining-drill", "roboport", "electric-pole", "container" } })
+  if not victim then return end
+  local target = victim.position
+  -- Волну шлёт ближайший сервер: со случайного конца карты она шла бы к цели бесконечно.
+  local server = surface.get_closest(target, servers)
   for _ = 1, WAVE_SIZE do
     local unit = place(surface, "sap-sentinel", server.position, 12, server.force)
     if unit then attack(unit, target) end
   end
-  game.forces.player.print({ "sap-mechanites.wave",
+  victim.force.print({ "sap-mechanites.wave",
     string.format("[gps=%d,%d,%s]", target.x, target.y, SURFACE) })
 end
 

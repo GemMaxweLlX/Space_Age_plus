@@ -3,6 +3,7 @@
 -- Хардкор «агрессивные мобы»: пентаподы регулярно атакуют постройки.
 
 local sap_settings = require("__space-age-plus-core__.sap_settings")
+local sap_forces = require("__space-age-plus-core__.sap_forces")
 
 local creatures = {}
 
@@ -15,6 +16,7 @@ local ABYSS_CHANCE = 1 / 50
 local SAFE_RADIUS = 120
 local ABYSS_DISTANCE = 350
 local ATTACK_GROUP = 5
+local TARGET_TYPES = { "assembling-machine", "furnace", "mining-drill", "electric-pole", "container" }
 
 local function state()
   storage.aquara_creatures = storage.aquara_creatures or { queue = {} }
@@ -56,11 +58,12 @@ function creatures.on_attack_tick()
   local surface = game.get_surface(SURFACE)
   if not surface then return end
   local nests = surface.find_entities_filtered({ name = "sap-aquara-nest" })
-  local targets = surface.find_entities_filtered({ force = "player", type = { "assembling-machine", "furnace",
-    "mining-drill", "electric-pole", "container" }, limit = 200 })
-  if #nests == 0 or #targets == 0 then return end
-  local nest = nests[math.random(1, #nests)]
-  local target = targets[math.random(1, #targets)].position
+  if #nests == 0 then return end
+  local victim = sap_forces.random_entity(surface, { type = TARGET_TYPES })
+  if not victim then return end
+  local target = victim.position
+  -- Нападает ближайшее гнездо: со случайного конца карты стая шла бы к цели бесконечно.
+  local nest = surface.get_closest(target, nests)
   for _ = 1, ATTACK_GROUP do
     local unit = place(surface, "sap-ripple", nest.position, 10)
     if unit and unit.commandable then
