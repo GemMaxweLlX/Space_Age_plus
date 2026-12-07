@@ -14,6 +14,12 @@ sap.register_planet_event("aquara-bloom", {
   loot = { { "sap-bioluminescent-algae", 50 }, { "sap-deep-algae", 30 }, { "sap-sea-salt", 30 } },
 })
 
+-- Событие: окно штиля — 5 минут буря стихает, торнадо рассеиваются.
+sap.register_planet_event("aquara-calm", {
+  planet = "aquara", interval = { 60, 120 },
+  effect = { "sap-aquara", "event_calm", seconds = 300 },
+})
+
 -- Подсказки (окно «Советы и подсказки», раздел Space Age+).
 sap.tip("sap-aquara-briefing", "u-a", "[planet=aquara]", { type = "research", technology = "sap-planet-discovery-aquara" })
 sap.tip("sap-aquara-storms", "u-b", "[item=sap-storm-anchor]", { type = "change-surface", surface = "aquara" })

@@ -17,6 +17,12 @@ sap.register_planet_event("solaris-flare", {
   loot = { { "sap-heat-resistant-crystal", 40 }, { "sap-lava-clot", 20 } },
 })
 
+-- Событие: тень протуберанца — 5 минут корона тускнеет, машины на Solaris остывают.
+sap.register_planet_event("solaris-shade", {
+  planet = "solaris", interval = { 60, 120 },
+  effect = { "sap-solaris", "event_shade", seconds = 300 },
+})
+
 -- Улучшенная капсула доставки (S4): без неё грузовые капсулы на Solaris не садятся.
 sap.register_no_delivery("solaris", nil, "sap-improved-delivery-capsule")
 data:extend({

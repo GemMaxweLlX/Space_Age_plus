@@ -275,6 +275,18 @@ function cryostorm.set_active(active)
   s.next_change = game.tick + STORM_MAX
 end
 
+--- Событие «Тёплый фронт»: криобуря, если идёт, сразу кончается, и ticks тиков новая не
+--- начнётся. Промёрзшие машины оттаивают сами: вне бури холод уходит.
+function cryostorm.warm_front(ticks)
+  local s = state()
+  if s.active then
+    s.active = false
+    s.next_change = game.tick + ticks + CALM_MIN
+  else
+    s.next_change = math.max(s.next_change, game.tick + ticks)
+  end
+end
+
 function cryostorm.on_init()
   state()
 end

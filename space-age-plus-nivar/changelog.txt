@@ -2,6 +2,7 @@
 Version: 0.1.0
 Date: 2026-11-09
   Major Features:
+    - Warm front event: the cryostorm ends and no new one starts for 10 minutes.
     - Nivar, moon of Aquilo: ice desert without surface resources, buildings need heating.
     - Dark caves layer with nivalite, cryolite and dark ice; elevator with shared storage and travel button.
     - Deep drill brings cave resources up from the surface; cryo lamps.

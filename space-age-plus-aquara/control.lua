@@ -14,4 +14,7 @@ script.on_event(defines.events.on_chunk_generated, creatures.on_chunk_generated)
 -- Для автотестов: создать торнадо в точке.
 remote.add_interface("sap-aquara", {
   spawn_tornado = function(position, target, strength) storm.spawn_at(position, target, strength) end,
+  -- Событие «Окно штиля» (core planet_events, def.effect).
+  event_calm = function(ticks) storm.calm(ticks) end,
+  storm_status = function() return storm.status() end,
 })

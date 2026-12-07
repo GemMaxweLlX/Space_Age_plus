@@ -505,7 +505,10 @@ api.PLANET_EVENTS = "sap-planet-events"
 ---   guards = { "unit-name", count },                  -- охрана тайника (необязательно)
 ---   deposit = { resource = "name", amount = 5000, radius = 4 }, -- новая залежь (необязательно)
 ---   hazard = { damage = 4, type = "fire", seconds = 60 }, -- урон персонажам вне транспорта (необязательно)
+---   effect = { "remote-interface", "function", seconds = 300 }, -- эффект на всю поверхность (необязательно)
 --- }
+--- С effect места события нет: вызывается remote.call(interface, function, ticks), мод планеты сам
+--- меняет обстановку на ticks тиков. Тексты: <name>-start (__1__ — минуты) и <name>-end.
 --- Тексты: [sap-events] <name>-warning / <name>-start (__1__ — ссылка на место),
 --- дневник: [sap-diary-title] / [sap-diary-text] event-<name>.
 function api.register_planet_event(name, def)

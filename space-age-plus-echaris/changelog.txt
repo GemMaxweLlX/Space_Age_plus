@@ -4,6 +4,7 @@ Date: 2026-11-09
   Bugfixes:
     - Mechanite zone centers at the edge of the generated map are retried later instead of being lost.
   Major Features:
+    - Magnetic lull event: for 5 minutes the storm does not slow machines or hit drones.
     - Echaris planet orbiting Fulgora, discovery technology.
     - Permanent magnetic storm: machines at 50-70%, robots damaged outside stabilizer areas, roboports lose power.
     - Storm stabilizer and EMP filter for the oxygen collector.

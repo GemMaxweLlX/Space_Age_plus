@@ -148,6 +148,9 @@ function overheat.on_tick()
     refresh_zones(surface, c)
   end
 
+  -- Событие «Тень протуберанца»: пока оно идёт, все машины остывают, как под радиатором.
+  local shade = c.shade_until and game.tick < c.shade_until
+  if c.shade_until and not shade then c.shade_until = nil end
   local bucket = c.buckets and c.buckets[c.phase] or {}
   for id, machine in pairs(bucket) do
     if not machine.valid then
@@ -156,7 +159,7 @@ function overheat.on_tick()
     else
       local p = machine.position
       local value = heat[id] or 0
-      if in_zone(c.zones, c.cell, p.x, p.y) then
+      if shade or in_zone(c.zones, c.cell, p.x, p.y) then
         value = math.max(0, value - COOL_DOWN)
       else
         value = math.min(MAX_HEAT, value + HEAT_UP)
@@ -174,6 +177,18 @@ function overheat.on_tick()
       end
     end
   end
+end
+
+--- Событие «Тень протуберанца»: ticks тиков машины на Solaris не греются, а остывают.
+function overheat.shade(ticks)
+  local c = cache()
+  c.shade_until = math.max(c.shade_until or 0, game.tick + ticks)
+end
+
+--- Для тестов: идёт ли тень.
+function overheat.shaded()
+  local c = cache()
+  return c.shade_until ~= nil and game.tick < c.shade_until
 end
 
 return overheat

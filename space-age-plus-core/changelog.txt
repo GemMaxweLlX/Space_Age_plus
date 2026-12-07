@@ -6,6 +6,7 @@ Date: 2026-11-09
     - Compatibility: technologies another mod disabled or hid in the data stage are no longer put into the hidden tree (data cards could unlock them); a technology is hidden only once, so one enabled later by another mod's script stays enabled after a mod update.
     - Compatibility: planet science packs are added only to labs that accept space science packs, not to special labs of other mods; api.planet_packs_in_lab(lab, accept) overrides this.
   Major Features:
+    - Planet events can have a planet-wide effect (api effect field) with a start and an end message instead of a site.
     - Oxygen system: collector, generator, distributor, armor tanks, emergency system.
     - Planet exploration: telescope, generation 1 and 2 satellites.
     - Hidden technology tree (on by default): data cards, decipherer, logic lab complex, data wrecks.

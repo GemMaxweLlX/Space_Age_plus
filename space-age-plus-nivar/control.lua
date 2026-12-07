@@ -51,6 +51,9 @@ remote.add_interface("sap-nivar", {
   end,
   set_cryostorm = function(active) cryostorm.set_active(active) end,
   cryostorm_tick = function() cryostorm.on_tick() end,
+  -- Событие «Тёплый фронт» (core planet_events, def.effect).
+  event_warm_front = function(ticks) cryostorm.warm_front(ticks) end,
+  cryostorm_next_change = function() return storage.cryostorm and storage.cryostorm.next_change end,
   wake_caves = function() return cryostorm.wake_caves() end,
   is_cryostorm = function() return storage.cryostorm ~= nil and storage.cryostorm.active == true end,
   partner_of = function(entity) return caves.partner_of(entity) end,

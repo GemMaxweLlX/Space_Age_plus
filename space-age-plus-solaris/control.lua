@@ -43,4 +43,7 @@ script.on_nth_tick(power.TICK_INTERVAL + 3, power.on_tick)
 remote.add_interface("sap-solaris", {
   charge_catcher = function(catcher, energy) power.charge(catcher, energy) end,
   overheat_tick = function() overheat.on_tick() end,
+  -- Событие «Тень протуберанца» (core planet_events, def.effect).
+  event_shade = function(ticks) overheat.shade(ticks) end,
+  is_shaded = function() return overheat.shaded() end,
 })

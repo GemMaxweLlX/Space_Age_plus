@@ -52,6 +52,9 @@ script.on_event(defines.events.on_script_trigger_effect, specials.on_script_trig
 -- Для автотестов.
 remote.add_interface("sap-echaris", {
   storm_tick = function() storm.on_tick() end,
+  -- Событие «Магнитное затишье» (core planet_events, def.effect).
+  event_lull = function(ticks) storm.lull(ticks) end,
+  storm_level = function() return storm.current_level() end,
   reclaim_now = function() return mechanites.reclaim(true) end,
   center_alarm = function(center, force_name) return mechanites.center_alarm(center, game.forces[force_name]) end,
 })
