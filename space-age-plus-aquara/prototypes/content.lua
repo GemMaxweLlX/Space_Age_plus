@@ -7,6 +7,7 @@
 
 local util = require("util")
 local sap = require("__space-age-plus-core__.prototypes.api")
+local ANCHOR_SPRITES = require("prototypes.sprites.storm-anchor")
 
 local TINT = { r = 0.45, g = 0.8, b = 1.0, a = 1.0 }
 local AQUARA_PRESSURE = 1800
@@ -80,6 +81,14 @@ anchor.energy_source.input_flow_limit = "0kW"
 anchor.energy_source.output_flow_limit = "5MW"
 anchor.next_upgrade = nil
 anchor.fast_replaceable_group = nil
+-- своя модель: в покое пояса едва светятся, при разряде по ним бежит волна
+do
+  local frames = ANCHOR_SPRITES.main.count
+  local working = sap.rendered_layers(ANCHOR_SPRITES, "animation", { frames = frames, speed = 0.4 })
+  anchor.chargable_graphics.picture = sap.rendered_layers(ANCHOR_SPRITES, "sprite", { main = ANCHOR_SPRITES.idle })
+  anchor.chargable_graphics.charge_animation = working
+  anchor.chargable_graphics.discharge_animation = working
+end
 
 local function place_item(name, icon_entity, order)
   return {

@@ -41,3 +41,4 @@ luac.out
 
 dist/
 tools/icons3d/renders/
+__pycache__/

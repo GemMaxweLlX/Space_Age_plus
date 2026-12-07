@@ -20,6 +20,8 @@ scanner.max_distance_of_sector_revealed = 0
 scanner.max_distance_of_nearby_sector_revealed = 1
 scanner.fast_replaceable_group = nil
 scanner.next_upgrade = nil
+-- своя модель: тарелка на поворотной башне, 64 направления
+scanner.pictures = sap.rendered_layers(require("prototypes.sprites.planetary-scanner"), "rotated")
 
 data:extend({
   scanner,

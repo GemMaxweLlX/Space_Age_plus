@@ -55,6 +55,7 @@ end
 
 local decipherer = container("sap-decipherer", "steel-chest", 16, nil,
   "__space-age-plus-core__/graphics/icons/decipherer.png")
+decipherer.picture = require("prototypes.api").rendered_layers(require("prototypes.sprites.decipherer"), "sprite")
 local logic_lab = container("sap-logic-lab", "steel-chest", 16, { r = 0.6, g = 1.0, b = 0.8 })
 
 -- Обломки с картами данных. Разобрать нельзя — только забрать содержимое.
