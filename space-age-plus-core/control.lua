@@ -134,6 +134,7 @@ remote.add_interface("sap-diary", {
     local force = game.forces[force_name]
     if force then diary.add(force, key) end
   end,
+  text_key = function(key, background) return diary.text_key(key, background) end,
   check_base = function(force_name) diary.check_base_now(game.forces[force_name]) end,
   entries = function(force_name)
     local result = {}

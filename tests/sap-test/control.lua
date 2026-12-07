@@ -423,6 +423,15 @@ steps[4500] = function()
   check("nivar: nests placed", nests > 0, nests)
 end
 
+-- Дневник: голос происхождения у ключевых записей.
+steps[17] = function()
+  local function key(k, bg) return remote.call("sap-diary", "text_key", k, bg) end
+  check("diary voice: key entry per background", key("first-visit", "pirate") == "first-visit-pirate"
+        and key("story-nexus", "explorer") == "story-nexus-explorer" and key("first-rocket", "corporate") == "first-rocket-corporate")
+  check("diary voice: free person uses the shared text", key("first-visit", "free") == "first-visit")
+  check("diary voice: ordinary entry uses the shared text", key("first-train", "pirate") == "first-train")
+end
+
 -- Тики 160+: бонусы технологий по качеству (I3) -------------------------------------
 steps[160] = function()
   if not techtree_on() then return end

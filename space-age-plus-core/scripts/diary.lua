@@ -10,7 +10,22 @@ local diary = {}
 
 diary.TICK_INTERVAL = 5 * 60 * 60
 
-local BACKGROUNDS = { corporate = "bg-corporate", loner = "bg-loner", history = "bg-history" }
+-- Происхождение героя (выбор при первом открытии): у ключевых записей (VOICED) свой текст
+-- для каждого происхождения — "<ключ>-<происхождение>"; у «Свободного человека» и остальных
+-- записей — общий текст "<ключ>". Факты одни и те же, отличается голос.
+local BACKGROUNDS = { corporate = "bg-corporate", pirate = "bg-pirate", explorer = "bg-explorer", free = "bg-free" }
+local BACKGROUND_ORDER = { "corporate", "pirate", "explorer", "free" }
+local LEGACY_BACKGROUNDS = { loner = "free", history = "pirate" } -- три старых варианта
+local VOICED = {
+  ["first-visit"] = true, ["first-platform"] = true, ["first-rocket"] = true, ["first-delivery"] = true,
+  ["sat-first"] = true, ["scout-solaris"] = true, ["scout-echaris"] = true, ["scout-aquara"] = true,
+  ["scout-nivar"] = true, ["kill-biter-1"] = true, ["death-biters"] = true, ["survived"] = true,
+  ["tech-alien"] = true, ["first-decryption"] = true, ["first-dungeon"] = true, ["dungeon-door"] = true,
+  ["dungeon-warden"] = true, ["dungeon-death"] = true, ["story-dungeon"] = true, ["story-pattern"] = true,
+  ["story-nexus"] = true, ["story-stay"] = true, ["story-return"] = true, ["story-ending-restore"] = true,
+  ["story-ending-inherit"] = true, ["story-ending-seal"] = true, ["story-ending-unity"] = true,
+  ["journal-own"] = true, ["away-from-home"] = true, ["auto-decipherer"] = true,
+}
 local COMPANIES = { "Ironveil Industries", "Kessel Corp", "Aether Dynamics", "Redstone Collective", "Novum Frontier",
                     "Cascade Systems" }
 local JOURNALS = { "aether", "cascade", "ironveil", "kessel", "loner", "novum", "redstone" }
@@ -51,7 +66,17 @@ end
 local function player_state(player)
   local s = state()
   s.players[player.index] = s.players[player.index] or {}
-  return s.players[player.index]
+  local ps = s.players[player.index]
+  if ps.background and LEGACY_BACKGROUNDS[ps.background] then ps.background = LEGACY_BACKGROUNDS[ps.background] end
+  return ps
+end
+
+--- Ключ текста записи для происхождения игрока.
+function diary.text_key(key, background)
+  if VOICED[key] and background and background ~= "free" and BACKGROUNDS[background] then
+    return key .. "-" .. background
+  end
+  return key
 end
 
 --- Добавляет запись команде (один раз на ключ). params — подстановки для текста.
@@ -74,7 +99,7 @@ local INFORMATRON_ROOT = "informatron" -- имя его окна в player.gui.s
 local PAGE = "sap-diary"               -- страница дневника в Informatron = имя remote-интерфейса
 local CONTENT_NAME = "sap_diary_content"
 
-local function add_entry(list, key, params, tick, width)
+local function add_entry(list, key, params, tick, width, background)
   local frame = list.add({ type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding" })
   frame.style.horizontally_stretchable = true
   local title = frame.add({ type = "label", caption = { "sap-diary-title." .. key } })
@@ -82,7 +107,7 @@ local function add_entry(list, key, params, tick, width)
   if tick then
     title.caption = { "", { "sap-diary-title." .. key }, string.format("  [%d:%02d]", math.floor(tick / 216000), math.floor(tick / 3600) % 60) }
   end
-  local text_key = { "sap-diary-text." .. key }
+  local text_key = { "sap-diary-text." .. diary.text_key(key, background) }
   for _, p in pairs(params or {}) do text_key[#text_key + 1] = p end
   local text = frame.add({ type = "label", caption = text_key })
   text.style.single_line = false
@@ -100,14 +125,15 @@ local function fill(player, container, width)
     label.style.single_line = false
     label.style.maximal_width = width
     local row = container.add({ type = "flow", direction = "horizontal" })
-    for id in pairs(BACKGROUNDS) do
-      row.add({ type = "button", caption = { "sap-diary.background-" .. id }, tags = { sap_action = "diary-background", id = id } })
+    for _, id in ipairs(BACKGROUND_ORDER) do
+      row.add({ type = "button", caption = { "sap-diary.background-" .. id }, tooltip = { "sap-diary.background-" .. id .. "-tooltip" },
+                tags = { sap_action = "diary-background", id = id } })
     end
     return
   end
   for i = #entries, 1, -1 do
     local e = entries[i]
-    add_entry(container, e.key, e.params, e.tick, width)
+    add_entry(container, e.key, e.params, e.tick, width, ps.background)
   end
   add_entry(container, BACKGROUNDS[ps.background], nil, nil, width)
 end

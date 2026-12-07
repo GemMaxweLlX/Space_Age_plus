@@ -126,7 +126,7 @@ function player_tests.register(steps, check, finish)
     local content = find(frame, function(e) return e.name == "sap_diary_content" end)
     check("player diary: diary page shown", content ~= nil)
     local buttons = find_all(frame, by_action("diary-background"))
-    check("player diary: three backgrounds offered", #buttons == 3, #buttons)
+    check("player diary: four backgrounds offered", #buttons == 4, #buttons)
     if buttons[1] then remote.call("sap-core", "test_click", p.index, buttons[1]) end
     frame = window()
     local list = frame and find(frame, function(e) return e.name == "sap_diary_content" end)
@@ -139,6 +139,15 @@ function player_tests.register(steps, check, finish)
       remote.call("sap-diary", "informatron_page_content_update",
                   { player_index = p.index, page_name = "sap-diary", element = list.parent })
       check("player diary: informatron page updates", #list.children == before + 1, #list.children)
+      -- Первая кнопка — Корпорат: ключевая запись звучит его голосом, обычная — общим текстом.
+      remote.call("sap-diary", "add", p.force.name, "first-rocket")
+      remote.call("sap-diary", "informatron_page_content_update",
+                  { player_index = p.index, page_name = "sap-diary", element = list.parent })
+      local function has_caption(key)
+        return find(list, function(e) return e.type == "label" and type(e.caption) == "table" and e.caption[1] == key end) ~= nil
+      end
+      check("player diary: key entry in the background's voice", has_caption("sap-diary-text.first-rocket-corporate"))
+      check("player diary: ordinary entry uses the shared text", has_caption("sap-diary-text.first-train"))
     end
     remote.call("sap-core", "test_toggle_diary", p.index)
     check("player diary: window closes", window() == nil)
