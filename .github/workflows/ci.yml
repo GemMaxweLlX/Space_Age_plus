@@ -1,0 +1,104 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Версия headless-сервера Factorio для автотестов. Поднимайте вместе с README.
+  FACTORIO_VERSION: "2.1.24"
+
+jobs:
+  lint:
+    name: luacheck и версии
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Установить luacheck
+        run: sudo apt-get update -q && sudo apt-get install -y -q lua-check
+      - name: luacheck
+        run: luacheck . --codes
+      - name: Версии в info.json, changelog и README
+        run: python3 tools/check-versions.py
+      - name: Сборка архивов
+        run: tools/package.sh
+
+  tests:
+    name: Автотесты Factorio (${{ matrix.mode }})
+    needs: lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [fresh, saveload, migration, player]
+    env:
+      # Логин и токен с factorio.com/profile: нужны, чтобы скачать Informatron с портала модов.
+      # Для PR из форков секретов нет, тогда этот шаг пропускается.
+      FACTORIO_USERNAME: ${{ secrets.FACTORIO_USERNAME }}
+      FACTORIO_TOKEN: ${{ secrets.FACTORIO_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Есть ли доступ к порталу модов
+        id: access
+        run: |
+          if [ -n "$FACTORIO_USERNAME" ] && [ -n "$FACTORIO_TOKEN" ]; then
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Секреты FACTORIO_USERNAME и FACTORIO_TOKEN не заданы — автотесты в игре пропущены."
+          fi
+
+      - name: Кэш Factorio
+        if: steps.access.outputs.ok == 'true'
+        id: cache
+        uses: actions/cache@v4
+        with:
+          path: ~/factorio-cache
+          key: factorio-headless-${{ env.FACTORIO_VERSION }}-informatron-v1
+
+      - name: Скачать headless-сервер и Informatron
+        if: steps.access.outputs.ok == 'true' && steps.cache.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/factorio-cache
+          curl -fsSL --retry 3 -o ~/factorio-cache/headless.tar.xz \
+            "https://factorio.com/get-download/${FACTORIO_VERSION}/headless/linux64"
+          python3 -I - ~/factorio-cache <<'PY'
+          import json, os, sys, urllib.parse, urllib.request
+          out = sys.argv[1]
+          mod = json.load(urllib.request.urlopen("https://mods.factorio.com/api/mods/informatron"))
+          major_minor = ".".join(os.environ["FACTORIO_VERSION"].split(".")[:2])
+          releases = mod["releases"]
+          fitting = [r for r in releases if r["info_json"]["factorio_version"] == major_minor]
+          rel = (fitting or releases)[-1]
+          q = urllib.parse.urlencode({"username": os.environ["FACTORIO_USERNAME"],
+                                      "token": os.environ["FACTORIO_TOKEN"]})
+          url = "https://mods.factorio.com" + rel["download_url"] + "?" + q
+          urllib.request.urlretrieve(url, os.path.join(out, rel["file_name"]))
+          print("Informatron", rel["version"])
+          PY
+
+      - name: Распаковать Factorio
+        if: steps.access.outputs.ok == 'true'
+        run: |
+          tar -xJf ~/factorio-cache/headless.tar.xz -C ~
+          cp ~/factorio-cache/informatron_*.zip ~/factorio/
+          ~/factorio/bin/x64/factorio --version | head -1
+
+      - name: Автотесты
+        if: steps.access.outputs.ok == 'true'
+        run: FACTORIO=~/factorio MODE=${{ matrix.mode }} tools/run-tests.sh
+
+      - name: Лог Factorio
+        if: failure() && steps.access.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: factorio-log-${{ matrix.mode }}
+          path: ~/factorio/factorio-current.log
