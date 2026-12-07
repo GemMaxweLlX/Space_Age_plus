@@ -1746,8 +1746,10 @@ steps[11860] = function()
   local stabilizer = nauvis.create_entity({ name = "sap-ancient-stabilizer", position = pos, force = force, raise_built = true })
   check("stabilizer: built with its power", stabilizer ~= nil and nauvis.count_entities_filtered({
     name = "sap-ancient-stabilizer-power", position = pos, radius = 1 }) == 1)
-  check("stabilizer: holds one core", stabilizer.get_inventory(defines.inventory.chest).insert({
-    name = remote.call("sap-core", "cores_item", "nauvis"), count = 2 }) == 1)
+  -- Один слот: ядро одной планеты (одинаковые ядра всё равно не складываются).
+  local inventory = stabilizer.get_inventory(defines.inventory.chest)
+  check("stabilizer: one slot for a core", #inventory == 1, #inventory)
+  check("stabilizer: takes a core", inventory.insert({ name = remote.call("sap-core", "cores_item", "nauvis"), count = 1 }) == 1)
   local level = remote.call("sap-core", "test_stabilizer_step", stabilizer)
   check("stabilizer: works as a pedestal without power", level == 1, level)
   storage.stab = { force = force, entity = stabilizer, pos = pos, health = force.character_health_bonus }
