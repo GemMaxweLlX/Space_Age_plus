@@ -102,15 +102,25 @@ local function unlocked_for(force)
 end
 
 --- Скрывает технологии каталога, которые команда ещё не открыла (нужно для старых сохранений).
+--- Каждую технологию скрывает один раз: если потом её включил скрипт другого мода (награда,
+--- сюжет, высадка на планету), повторная синхронизация при обновлении модов её не выключает.
 local function sync_force(force)
   if not enabled() then return end
+  local s = state()
+  s.hidden = s.hidden or {} -- [force_index][tech] = true: уже скрыта этим модом
+  s.hidden[force.index] = s.hidden[force.index] or {}
+  local hidden = s.hidden[force.index]
   local unlocked = unlocked_for(force)
   for name in pairs(catalog()) do
     local tech = force.technologies[name]
     if tech and not tech.researched then
-      local open = unlocked[name] ~= nil
-      tech.enabled = open
+      if unlocked[name] ~= nil then
+        tech.enabled = true
+      elseif not hidden[name] then
+        tech.enabled = false
+      end
       tech.visible_when_disabled = false
+      hidden[name] = true
     end
   end
   quality_bonus.sync_force(force, unlocked)
@@ -751,6 +761,11 @@ end
 --- Для тестов и скриптов других модулей: открыть технологию как через дешифратор.
 function techtree.unlock(force, name, quality)
   unlock(force, name, quality)
+end
+
+--- Для тестов: синхронизировать скрытое дерево команды, как при обновлении модов.
+function techtree.sync_force_now(force)
+  sync_force(force)
 end
 
 function techtree.on_force_created(event)

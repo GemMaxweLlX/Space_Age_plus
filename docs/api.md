@@ -59,6 +59,11 @@ whose category matches the technology. The category is guessed from the technolo
 Hidden technologies that unlock machines, furnaces, mining drills or labs automatically get
 quality versions with building bonuses.
 
+Technologies that your mod already set to `enabled = false` or `hidden = true` in the data stage
+are left alone: they are not hidden again and data cards never unlock them. A technology is hidden
+only once; if your control script enables it later, Space Age+ does not disable it again after a
+mod update.
+
 ### Hive capture
 
 ```lua
@@ -81,6 +86,7 @@ only that food, produce `product` and turn hostile again when starved. Nests mus
 
 | Function | What it does |
 |---|---|
+| `sap.planet_packs_in_lab(lab, accept)` | Space Age+ planet science packs go only to labs that accept `space-science-pack`. `accept = true` adds them to this lab as well, `false` keeps them out of it. |
 | `sap.register_condensing_generator(generator, ratio)` | The generator returns `ratio` of the steam it uses as water into a neighbouring pipe or storage tank (steam turbine Mk2 and the mega turbine use 0.9). |
 | `sap.register_no_delivery(planet, setting?, unless_tech?)` | Cargo pods from platforms are sent back to their hub instead of landing on this planet. `setting` is a startup bool setting that turns the rule on (nil = always), `unless_tech` lifts it once researched. Pods carrying a player always land. |
 | `sap.upgrade({ base, name, tint, change, ingredients, time, result_count, tech })` | Builds an improved copy of a vanilla building, armor or gun: entity, item, recipe, and adds the recipe to the technology `tech.name` (created on first use with `tech.icon`, `tech.count`, `tech.prerequisites`, `tech.science`). `change(entity, item)` edits the copy. |

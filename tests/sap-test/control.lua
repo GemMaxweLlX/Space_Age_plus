@@ -1261,6 +1261,28 @@ steps[16] = function()
         and catalog["sap-test-visible-tech"] == nil)
   check("api: set_tech_category sets the card category", catalog["sap-test-categorized-tech"]
         and catalog["sap-test-categorized-tech"].category == "trains")
+  check("compat: technology disabled by another mod stays out of the catalog", catalog["sap-test-disabled-tech"] == nil
+        and not game.forces.player.technologies["sap-test-disabled-tech"].enabled)
+  -- Технологию каталога включил «другой мод» скриптом: повторная синхронизация её не выключает.
+  local tech = game.forces.player.technologies["sap-test-categorized-tech"]
+  tech.enabled = true
+  remote.call("sap-core", "test_sync_techtree", "player")
+  check("compat: sync keeps a technology enabled by another mod", tech.enabled)
+  tech.enabled = false
+end
+
+-- Колбы планет: в лабораториях с космической колбой и в разрешённых через API, но не в особых.
+steps[17] = function()
+  local function accepts(lab, pack)
+    for _, input in pairs(prototypes.entity[lab].lab_inputs or {}) do
+      if input == pack then return true end
+    end
+    return false
+  end
+  local pack = "sap-pioneer-science-pack"
+  check("compat: vanilla lab takes planet packs", accepts("lab", pack) and accepts("biolab", pack))
+  check("compat: special lab of another mod gets no planet packs", not accepts("sap-test-red-lab", pack))
+  check("compat: planet_packs_in_lab opts a lab in", accepts("sap-test-opted-in-lab", pack))
 end
 
 -- Конец ---------------------------------------------------------------------------

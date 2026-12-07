@@ -223,6 +223,7 @@ remote.add_interface("sap-core", {
   no_delivery_override = function(surface_name, value) no_delivery.set_override(surface_name, value) end,
   check_pod = function(pod) return no_delivery.check_pod(pod, nil) end,
   unlock_tech = function(force_name, tech, quality) techtree.unlock(game.forces[force_name], tech, quality) end,
+  test_sync_techtree = function(force_name) techtree.sync_force_now(game.forces[force_name]) end,
   ancients_read = function(force_name) return ancients.read_count(game.forces[force_name]) end,
   ancients_glyph_of = function(planet) return ancients.glyph_of(planet) end,
   dungeon_generate = function(planet) return dungeon.generate(planet) end,
