@@ -6,6 +6,8 @@
 --   холодная → промёрзшая → остановлена → сломана.
 -- Пещеры защищены от криобури. В начале бури гнёзда Вьюги выпускают стаи.
 
+local sap_forces = require("__space-age-plus-core__.sap_forces")
+
 local cryostorm = {}
 
 local function diary_add(force, key)
@@ -77,9 +79,10 @@ local function passive_factor(surface, machine, s)
 end
 
 local function release_packs(surface)
+  local forces = sap_forces.player_forces()
   for _, nest in pairs(surface.find_entities_filtered({ name = "sap-blizzard-nest" })) do
     local target = surface.find_entities_filtered({
-      force = "player", position = nest.position, radius = PACK_RADIUS, limit = 1,
+      force = forces, position = nest.position, radius = PACK_RADIUS, limit = 1,
       type = { "assembling-machine", "furnace", "mining-drill", "electric-pole", "container" },
     })[1]
     if target then
@@ -102,9 +105,10 @@ local function wake_caves()
   local caves = game.get_surface("nivar-caves")
   if not caves then return 0 end
   local woken = 0
+  local forces = sap_forces.player_forces()
   for _, nest in pairs(caves.find_entities_filtered({ name = "sap-cave-nest" })) do
     local target = caves.find_entities_filtered({
-      force = "player", position = nest.position, radius = PACK_RADIUS, limit = 1,
+      force = forces, position = nest.position, radius = PACK_RADIUS, limit = 1,
       type = { "assembling-machine", "furnace", "mining-drill", "electric-pole", "container", "linked-container", "lamp" },
     })[1]
     if target then
@@ -127,12 +131,12 @@ local function update_storm(surface, s)
   s.active = not s.active
   if s.active then
     s.next_change = game.tick + math.random(STORM_MIN, STORM_MAX)
-    game.forces.player.print({ "sap-nivar.cryostorm-start" })
+    sap_forces.print({ "sap-nivar.cryostorm-start" })
     release_packs(surface)
     wake_caves()
   else
     s.next_change = game.tick + math.random(CALM_MIN, CALM_MAX)
-    game.forces.player.print({ "sap-nivar.cryostorm-end" })
+    sap_forces.print({ "sap-nivar.cryostorm-end" })
   end
 end
 

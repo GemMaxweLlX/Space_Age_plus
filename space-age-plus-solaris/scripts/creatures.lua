@@ -3,6 +3,7 @@
 -- Хардкор «агрессивные мобы»: существа регулярно атакуют постройки.
 
 local sap_settings = require("__space-age-plus-core__.sap_settings")
+local sap_forces = require("__space-age-plus-core__.sap_forces")
 
 local creatures = {}
 
@@ -73,11 +74,13 @@ function creatures.on_attack_tick()
   local surface = game.get_surface(SURFACE)
   if not surface then return end
   local nests = surface.find_entities_filtered({ name = { "sap-scorch-nest", "sap-magmar-nest" } })
-  local targets = surface.find_entities_filtered({ force = "player", type = { "assembling-machine", "furnace",
-    "mining-drill", "electric-pole", "container" }, limit = 200 })
-  if #nests == 0 or #targets == 0 then return end
-  local nest = nests[math.random(1, #nests)]
-  local target = targets[math.random(1, #targets)].position
+  if #nests == 0 then return end
+  local victim = sap_forces.random_entity(surface, { type = { "assembling-machine", "furnace",
+    "mining-drill", "electric-pole", "container" } })
+  if not victim then return end
+  local target = victim.position
+  -- Нападает ближайшее гнездо: со случайного конца карты стая шла бы к цели бесконечно.
+  local nest = surface.get_closest(target, nests)
   local kind = nest.name == "sap-scorch-nest" and "sap-scorch" or "sap-magmar"
   for _ = 1, ATTACK_GROUP do
     local unit = place(surface, kind, nest.position, 10)
