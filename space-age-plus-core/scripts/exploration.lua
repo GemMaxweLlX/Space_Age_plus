@@ -29,9 +29,14 @@ local function hardcore()
   return sap_settings.get("sap-hardcore-satellite")
 end
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local explorable_cache
 local function explorable()
-  local proto = prototypes.mod_data["sap-explorable-planets"]
-  return proto and proto.data or {}
+  if not explorable_cache then
+    local proto = prototypes.mod_data["sap-explorable-planets"]
+    explorable_cache = proto and proto.data or {}
+  end
+  return explorable_cache
 end
 
 local function force_state(force)

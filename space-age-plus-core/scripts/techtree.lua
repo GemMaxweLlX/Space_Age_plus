@@ -65,9 +65,14 @@ local function enabled()
   return sap_settings.get("sap-techtree-enabled")
 end
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local catalog_cache
 local function catalog()
-  local proto = prototypes.mod_data["sap-tech-catalog"]
-  return proto and proto.data or {}
+  if not catalog_cache then
+    local proto = prototypes.mod_data["sap-tech-catalog"]
+    catalog_cache = proto and proto.data or {}
+  end
+  return catalog_cache
 end
 
 --- Категории карт для обломков и ЛЛК. «Инопланетные» — только из хранилищ древней расы.

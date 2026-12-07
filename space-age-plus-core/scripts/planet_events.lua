@@ -16,9 +16,14 @@ local SITE_MIN, SITE_MAX = 100, 260 -- расстояние места собы�
 local SITE_ENTITY = "sap-event-cache"
 local BASE_TYPES = { "assembling-machine", "furnace", "mining-drill", "lab", "radar", "roboport" }
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local registry_cache
 local function registry()
-  local proto = prototypes.mod_data["sap-planet-events"]
-  return proto and proto.data or {}
+  if not registry_cache then
+    local proto = prototypes.mod_data["sap-planet-events"]
+    registry_cache = proto and proto.data or {}
+  end
+  return registry_cache
 end
 
 local function state()

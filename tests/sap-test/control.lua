@@ -1142,6 +1142,34 @@ steps[9010] = function()
   end
 end
 
+-- Обработчики ядра на той же большой базе: 4000 машин с маяками бонуса качества,
+-- 50 автоматических дешифраторов и 20 сканеров. Разовая пересборка маяков — как при обновлении мода.
+steps[9020] = function()
+  local nauvis = game.surfaces.nauvis
+  nauvis.request_to_generate_chunks({ -600, 600 }, 4)
+  nauvis.force_generate_chunk_requests()
+  local decs = grid(nauvis, "sap-auto-decipherer", 50, { x = -700, y = 500 }, 3, game.forces.player)
+  local scans = grid(nauvis, "sap-planetary-scanner", 20, { x = -700, y = 600 }, 6, game.forces.player)
+  local beacons = 0
+  for _, s in pairs({ "solaris", "nivar" }) do
+    beacons = beacons + game.surfaces[s].count_entities_filtered({ name = "sap-tech-bonus-beacon" })
+  end
+  log(string.format("SAP-TEST INFO bench core: %d bonus beacons, %d auto decipherers, %d scanners", beacons, decs, scans))
+end
+
+steps[9030] = function()
+  for round = 1, 2 do
+    local tag = round == 1 and " (warm-up)" or ""
+    for _, which in pairs({ "auto_decipherer", "scanner", "planet_events", "hazards", "diary", "cores", "dungeon",
+                            "traps", "story", "techtree" }) do
+      measure_cycle("core " .. which .. tag, function() remote.call("sap-core", "bench_tick", which) end, 1)
+    end
+  end
+  measure_cycle("core quality beacons rebuild (mod update, once)", function()
+    remote.call("sap-core", "bench_tick", "quality_rebuild")
+  end, 1)
+end
+
 -- Тики 9500+: мелочи из документа -----------------------------------------------------------
 steps[9500] = function()
   -- Отвоевание зон: зона без барьера возвращается Механитам, зона с барьером — нет.

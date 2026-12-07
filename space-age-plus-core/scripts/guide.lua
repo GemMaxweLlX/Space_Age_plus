@@ -20,9 +20,14 @@ local PAGE_GOALS = "sap-goals"
 local TIERS = { "normal", "uncommon", "rare", "epic", "legendary" }
 local WIDTH = 840
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local quality_data_cache
 local function quality_data()
-  local proto = prototypes.mod_data["sap-quality-techs"]
-  return proto and proto.data or { buildings = {}, variants = {}, bases = {} }
+  if not quality_data_cache then
+    local proto = prototypes.mod_data["sap-quality-techs"]
+    quality_data_cache = proto and proto.data or { buildings = {}, variants = {}, bases = {} }
+  end
+  return quality_data_cache
 end
 
 --- Доля бонуса ступени: { productivity, speed, consumption } (из скрытого модуля маяка).

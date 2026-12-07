@@ -6,9 +6,14 @@ local sap_settings = require("sap_settings")
 
 local no_delivery = {}
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local rules_cache
 local function rules()
-  local proto = prototypes.mod_data["sap-no-delivery-planets"]
-  return proto and proto.data or {}
+  if not rules_cache then
+    local proto = prototypes.mod_data["sap-no-delivery-planets"]
+    rules_cache = proto and proto.data or {}
+  end
+  return rules_cache
 end
 
 local function forbidden(surface_name, force)

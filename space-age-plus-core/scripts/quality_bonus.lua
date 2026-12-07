@@ -16,9 +16,14 @@ for i, q in ipairs(ORDER) do RANK[q] = i end
 
 local BEACON = "sap-tech-bonus-beacon"
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local data_cache
 local function data()
-  local proto = prototypes.mod_data["sap-quality-techs"]
-  return proto and proto.data or { buildings = {}, variants = {}, bases = {} }
+  if not data_cache then
+    local proto = prototypes.mod_data["sap-quality-techs"]
+    data_cache = proto and proto.data or { buildings = {}, variants = {}, bases = {} }
+  end
+  return data_cache
 end
 
 local function state()
@@ -87,6 +92,17 @@ local function apply(entity)
   local base = data().buildings[entity.name]
   if not base then return end
   local tiers = researched_tiers(entity.force, base)
+  -- Маяк уже с нужными модулями (и на месте) — ничего не делать: пересборка после обновления
+  -- мода тогда почти бесплатна.
+  local existing = state().beacons[entity.unit_number]
+  if existing and existing.valid and #tiers > 0 then
+    local inventory = existing.get_module_inventory()
+    local same = inventory.get_item_count() == #tiers
+    for _, tier in ipairs(tiers) do
+      if inventory.get_item_count("sap-tech-bonus-" .. tier) ~= 1 then same = false end
+    end
+    if same then return end
+  end
   remove_beacon(entity.unit_number)
   if #tiers == 0 then return end
   local beacon = entity.surface.create_entity({

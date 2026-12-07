@@ -258,6 +258,16 @@ remote.add_interface("sap-core", {
   test_story_gift = function(force_name) story.gift(game.forces[force_name]) end,
   test_story_recharge = function(force_name) story.test_recharge(game.forces[force_name]) end,
   test_set_story_victory = function(value) settings.global["sap-story-victory"] = { value = value } end, -- luacheck: ignore 122
+  -- Замер производительности: один вызов периодического обработчика.
+  bench_tick = function(which)
+    local handlers = {
+      auto_decipherer = techtree.on_auto_tick, scanner = map_markers.on_scanner_tick,
+      planet_events = planet_events.on_tick, hazards = planet_events.on_hazard_tick,
+      diary = diary.on_tick, cores = cores.on_tick, dungeon = dungeon.on_tick, traps = dungeon.on_trap_tick,
+      story = story.on_tick, techtree = techtree.on_tick, quality_rebuild = quality_bonus.on_configuration_changed,
+    }
+    handlers[which]()
+  end,
   test_planet_event = function(name)
     local site = planet_events.start(name)
     return site and { position = site.position, surface = site.surface, cache = site.cache } or nil

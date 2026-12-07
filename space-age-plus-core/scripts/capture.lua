@@ -10,9 +10,14 @@ local diary = require("scripts.diary")
 local SEARCH_RADIUS = 3
 local CRYOSTORM_FAIL_CHANCE = 0.05
 
+-- mod-data .data отдаёт копию таблицы при каждом обращении — читаем один раз.
+local registry_cache
 local function registry()
-  local proto = prototypes.mod_data["sap-capturable-nests"]
-  return proto and proto.data or {}
+  if not registry_cache then
+    local proto = prototypes.mod_data["sap-capturable-nests"]
+    registry_cache = proto and proto.data or {}
+  end
+  return registry_cache
 end
 
 local function cryostorm_active()
