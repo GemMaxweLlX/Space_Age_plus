@@ -139,6 +139,7 @@ remote.add_interface("sap-guide", {
   informatron_menu = guide.informatron_menu,
   informatron_page_content = guide.informatron_page_content,
   quality_progress = function(force_name) return guide.quality_progress(game.forces[force_name]) end,
+  biography = function(force_name) return guide.biography(game.forces[force_name]) end,
 })
 
 -- Интерфейс дневника; функции informatron_* делают его страницей мода Informatron, если тот установлен.

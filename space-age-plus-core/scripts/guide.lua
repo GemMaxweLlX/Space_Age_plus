@@ -2,11 +2,16 @@
 --   sap-guide        — коротко о моде и где что искать;
 --   sap-tech-quality — прогресс «качественного качества»: ступени каждой найденной технологии
 --                      (скрыта / открыта / исследована), бонус ступени и суммарный;
---   sap-map-legend   — легенда меток на картах планет.
+--   sap-map-legend   — легенда меток на картах планет;
+--   sap-biography    — биография героя: история прохождения голосом его происхождения.
+
+local diary = require("scripts.diary")
+local ancients = require("scripts.ancients")
 
 local guide = {}
 
 local PAGE_MAIN, PAGE_QUALITY, PAGE_LEGEND = "sap-guide", "sap-tech-quality", "sap-map-legend"
+local PAGE_BIO = "sap-biography"
 local TIERS = { "normal", "uncommon", "rare", "epic", "legendary" }
 local WIDTH = 840
 
@@ -130,8 +135,64 @@ local function legend_page(element)
   end
 end
 
+-- Биография ----------------------------------------------------------------------------------
+
+local function clock(tick)
+  return string.format("%d:%02d", math.floor(tick / 216000), math.floor(tick / 3600) % 60)
+end
+
+local function count_prefix(seen, prefix)
+  local n = 0
+  for key in pairs(seen) do
+    if string.sub(key, 1, #prefix) == prefix then n = n + 1 end
+  end
+  return n
+end
+
+--- Итоги прохождения команды (для страницы и тестов).
+function guide.biography(force)
+  local m = diary.memory(force)
+  local planets = {}
+  for planet, info in pairs(m.planets) do planets[#planets + 1] = { planet = planet, tick = info.tick, player = info.player } end
+  table.sort(planets, function(a, b) return a.tick < b.tick end)
+  local endings = count_prefix(m.seen, "story-ending-")
+  return {
+    planets = planets,
+    stats = {
+      { "dungeons", m.counts.dungeons or 0 }, { "wardens", m.counts.wardens or 0 }, { "archives", m.counts.archives or 0 },
+      { "cores", count_prefix(m.seen, "story-core-") }, { "records", ancients.read_count(force), ancients.FRAGMENTS },
+      { "technologies", m.counts.technologies or 0 }, { "kills", m.kills }, { "built", m.built },
+      { "close_calls", m.counts.close_calls or 0 }, { "deaths", m.counts.deaths or 0 }, { "endings", endings },
+    },
+    finished = endings > 0 or m.seen["story-return"] == true,
+  }
+end
+
+local function biography_page(player, element)
+  local bio = guide.biography(player.force)
+  local background = diary.background_of(player)
+  paragraph(element, { "sap-guide.bio-header", player.name,
+    background and { "sap-diary.background-" .. background } or { "sap-guide.bio-no-background" }, clock(game.tick) },
+    "caption_label")
+  paragraph(element, { "sap-guide.bio-planets" }, "bold_label")
+  if #bio.planets == 0 then paragraph(element, { "sap-guide.bio-no-planets" }) end
+  for _, p in ipairs(bio.planets) do
+    paragraph(element, { "sap-guide.bio-planet", "[planet=" .. p.planet .. "]", { "space-location-name." .. p.planet },
+                         clock(p.tick), p.player })
+  end
+  paragraph(element, { "sap-guide.bio-deeds" }, "bold_label")
+  local grid = element.add({ type = "table", name = "sap_bio_table", column_count = 2 })
+  grid.style.horizontal_spacing = 16
+  for _, row in ipairs(bio.stats) do
+    grid.add({ type = "label", caption = { "sap-guide.bio-" .. row[1] } })
+    grid.add({ type = "label", caption = row[3] and (row[2] .. " / " .. row[3]) or tostring(row[2]) })
+  end
+  local voice = background or "free"
+  paragraph(element, { bio.finished and ("sap-guide.bio-end-" .. voice) or ("sap-guide.bio-ongoing-" .. voice) })
+end
+
 function guide.informatron_menu()
-  return { [PAGE_QUALITY] = 1, [PAGE_LEGEND] = 1 }
+  return { [PAGE_QUALITY] = 1, [PAGE_LEGEND] = 1, [PAGE_BIO] = 1 }
 end
 
 function guide.informatron_page_content(data)
@@ -144,6 +205,8 @@ function guide.informatron_page_content(data)
     quality_page(player.force, element)
   elseif data.page_name == PAGE_LEGEND then
     legend_page(element)
+  elseif data.page_name == PAGE_BIO then
+    biography_page(player, element)
   end
 end
 

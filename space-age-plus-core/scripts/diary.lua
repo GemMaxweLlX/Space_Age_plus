@@ -79,12 +79,42 @@ local function force_state(force)
   return s.forces[force.index]
 end
 
+-- Память героя: история прохождения команды для биографии (scripts/guide.lua).
+local CLOSE_CALL_COOLDOWN = 600 -- «чуть не погиб» считается не чаще раза в 10 секунд на игрока
+
+local function memory_of(force)
+  local fs = force_state(force)
+  fs.memory = fs.memory or { planets = {}, counts = {} }
+  return fs.memory
+end
+
+--- Увеличить счётчик памяти команды.
+function diary.remember(force, key, amount)
+  if not (force and force.valid) then return end
+  local counts = memory_of(force).counts
+  counts[key] = (counts[key] or 0) + (amount or 1)
+end
+
+--- Память команды: { planets = { [planet] = { tick, player } }, counts, kills, built, seen }.
+function diary.memory(force)
+  local fs = force_state(force)
+  local m = memory_of(force)
+  local kills = 0
+  for _, n in pairs(fs.kills) do kills = kills + n end
+  return { planets = m.planets, counts = m.counts, kills = kills, built = fs.built, seen = fs.seen }
+end
+
 local function player_state(player)
   local s = state()
   s.players[player.index] = s.players[player.index] or {}
   local ps = s.players[player.index]
   if ps.background and LEGACY_BACKGROUNDS[ps.background] then ps.background = LEGACY_BACKGROUNDS[ps.background] end
   return ps
+end
+
+--- Происхождение игрока (nil — ещё не выбрано).
+function diary.background_of(player)
+  return player_state(player).background
 end
 
 --- Ключ текста записи для происхождения игрока.
@@ -107,6 +137,7 @@ function diary.add(force, key, params)
     player.print({ "sap-diary.new-entry", { "sap-diary-title." .. key } }, { color = { r = 0.8, g = 0.7, b = 1 } })
   end
   if ORIGIN_AFTER[key] then diary.add(force, ORIGIN_AFTER[key]) end
+  if key == "origin-4" then force.print({ "sap-guide.bio-ready" }) end
 end
 
 -- Окно ----------------------------------------------------------------------------
@@ -297,6 +328,11 @@ function diary.on_player_changed_surface(event)
   local player = game.get_player(event.player_index)
   if not player then return end
   local surface = player.surface
+  if surface.planet and not string.find(surface.name, "^sap%-dungeon") then
+    local planets = memory_of(player.force).planets
+    local planet = surface.planet.name
+    if not planets[planet] then planets[planet] = { tick = game.tick, player = player.name } end
+  end
   if surface.platform then
     diary.add(player.force, "first-platform")
   elseif surface.planet and surface.name ~= "nauvis" and surface.name ~= "nivar-caves" then
@@ -310,6 +346,7 @@ end
 function diary.on_player_died(event)
   local player = game.get_player(event.player_index)
   if not player then return end
+  diary.remember(player.force, "deaths")
   local surface = player.surface.name
   if surface == "solaris" then
     diary.add(player.force, "death-solaris")
@@ -325,6 +362,14 @@ function diary.on_entity_damaged(event)
   if not (entity and entity.valid and entity.type == "character") then return end
   if event.final_health > 0 and event.final_health < entity.max_health * 0.1 then
     diary.add(entity.force, "survived")
+    local player = entity.player
+    if player then
+      local ps = player_state(player)
+      if not ps.close_call or game.tick - ps.close_call > CLOSE_CALL_COOLDOWN then
+        ps.close_call = game.tick
+        diary.remember(entity.force, "close_calls")
+      end
+    end
   end
 end
 
@@ -354,6 +399,7 @@ end
 
 --- Дешифратор открыл технологию.
 function diary.on_tech_unlocked(force, tech_name, quality, category, was_unlocked)
+  if not was_unlocked then diary.remember(force, "technologies") end
   if was_unlocked then diary.add(force, "tech-duplicate") end
   if quality ~= "normal" then diary.add(force, "quality-" .. quality) end
   if string.find(tech_name, "%-2$") or string.find(tech_name, "mk2") then

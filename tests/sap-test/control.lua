@@ -1708,6 +1708,11 @@ steps[12000] = function()
   -- Своя линия происхождения: записи на вехах (запись древних, узел, концовка).
   check("origin: entries follow the story milestones", has_entry("player", "origin-2") and has_entry("player", "origin-3")
         and has_entry("player", "origin-4"))
+  local bio = remote.call("sap-guide", "biography", "player")
+  local stats = {}
+  for _, row in pairs(bio.stats) do stats[row[1]] = row[2] end
+  check("biography: remembers deeds", bio.finished and stats.records >= 2 and stats.cores >= 1 and stats.endings >= 1
+        and stats.wardens >= 1, serpent.line(stats))
   check("origin: own text per background", remote.call("sap-diary", "text_key", "origin-3", "pirate") == "origin-3-pirate"
         and remote.call("sap-diary", "text_key", "origin-3", "free") == "origin-3")
   check("cores: nexus cores give their bonuses", remote.call("sap-core", "cores_applied", "player").nauvis == true)
