@@ -1027,6 +1027,14 @@ steps[5] = function()
   log("SAP-TEST INFO progression without logistics cards: " .. #stuck_without .. " unreachable, e.g. "
       .. table.concat({ table.unpack(stuck_without, 1, math.min(5, #stuck_without)) }, ", "))
   check("progression: audit detects a missing card category", not techtree_on() or #stuck_without > 0, #stuck_without)
+  -- Предметы и рецепты: у всего, что нужно, есть источник; каждый рецепт чем-то открывается.
+  local problems = progression.audit_items()
+  log("SAP-TEST INFO item audit: " .. #problems .. " problems: " .. table.concat(problems, "; "))
+  check("progression: every needed item has a source and every recipe unlocks", #problems == 0,
+        table.concat(problems, "; "))
+  local without_script = table.concat(progression.audit_items(true), "; ")
+  check("progression: item audit detects a missing source", string.find(without_script, "sap-ancient-relic", 1, true) ~= nil,
+        without_script)
 end
 
 -- Тики 9000+: замер производительности на большой базе -----------------------------------
