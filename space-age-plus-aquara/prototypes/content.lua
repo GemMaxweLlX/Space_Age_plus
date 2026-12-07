@@ -73,7 +73,7 @@ shield.fast_replaceable_group = nil
 local anchor = util.table.deepcopy(data.raw.accumulator["accumulator"])
 anchor.name = "sap-storm-anchor"
 anchor.icon = nil
-anchor.icons = tinted("__base__/graphics/icons/accumulator.png")
+anchor.icons = { { icon = "__space-age-plus-aquara__/graphics/icons/storm-anchor.png", icon_size = 64 } }
 anchor.minable = { mining_time = 0.3, result = "sap-storm-anchor" }
 anchor.energy_source.buffer_capacity = "200MJ"
 anchor.energy_source.input_flow_limit = "0kW"

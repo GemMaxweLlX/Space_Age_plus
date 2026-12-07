@@ -40,10 +40,11 @@ for category, tint in pairs(CATEGORIES) do
   })
 end
 
-local function container(name, base_name, size, tint)
+local function container(name, base_name, size, tint, icon)
   local e = util.table.deepcopy(data.raw.container[base_name])
   e.name = name
-  e.icons = { { icon = "__base__/graphics/icons/steel-chest.png", icon_size = 64, tint = tint } }
+  e.icons = icon and { { icon = icon, icon_size = 64 } }
+    or { { icon = "__base__/graphics/icons/steel-chest.png", icon_size = 64, tint = tint } }
   e.icon = nil
   e.minable = { mining_time = 0.5, result = name }
   e.inventory_size = size
@@ -52,7 +53,8 @@ local function container(name, base_name, size, tint)
   return e
 end
 
-local decipherer = container("sap-decipherer", "steel-chest", 16, { r = 0.7, g = 0.6, b = 1.0 })
+local decipherer = container("sap-decipherer", "steel-chest", 16, nil,
+  "__space-age-plus-core__/graphics/icons/decipherer.png")
 local logic_lab = container("sap-logic-lab", "steel-chest", 16, { r = 0.6, g = 1.0, b = 0.8 })
 
 -- Обломки с картами данных. Разобрать нельзя — только забрать содержимое.

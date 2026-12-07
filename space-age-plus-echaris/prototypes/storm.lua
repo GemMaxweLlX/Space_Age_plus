@@ -39,7 +39,7 @@ for n = 1, 64 do profile[n] = 1 / n end
 
 local stabilizer = util.table.deepcopy(data.raw.beacon["beacon"])
 stabilizer.name = "sap-storm-stabilizer"
-stabilizer.icons = { { icon = "__base__/graphics/icons/beacon.png", icon_size = 64, tint = TINT } }
+stabilizer.icons = { { icon = "__space-age-plus-echaris__/graphics/icons/storm-stabilizer.png", icon_size = 64 } }
 stabilizer.icon = nil
 stabilizer.minable = { mining_time = 0.2, result = "sap-storm-stabilizer" }
 stabilizer.module_slots = 1
@@ -59,7 +59,7 @@ data:extend({
   {
     type = "item",
     name = "sap-storm-stabilizer",
-    icons = { { icon = "__base__/graphics/icons/beacon.png", icon_size = 64, tint = TINT } },
+    icons = { { icon = "__space-age-plus-echaris__/graphics/icons/storm-stabilizer.png", icon_size = 64 } },
     subgroup = "module",
     order = "z[sap]-a[stabilizer]",
     place_result = "sap-storm-stabilizer",

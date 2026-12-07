@@ -40,3 +40,4 @@ luac.out
 *.hex
 
 dist/
+tools/icons3d/renders/
