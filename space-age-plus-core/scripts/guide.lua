@@ -121,6 +121,7 @@ local LEGEND = {
   { "[img=entity/sap-alien-vault]", "legend-anomaly" },
   { "[img=entity/sap-data-wreck]", "legend-poi" },
   { "[img=virtual-signal/signal-alert]", "legend-danger" },
+  { "[img=virtual-signal/signal-info]", "legend-event" },
 }
 
 local function legend_page(element)

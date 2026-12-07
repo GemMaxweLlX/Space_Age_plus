@@ -20,6 +20,8 @@ data:extend({
     default_value = true, order = "b-a" },
   { type = "bool-setting", name = "sap-map-markers", setting_type = "runtime-global",
     default_value = true, order = "b-b" },
+  { type = "bool-setting", name = "sap-planet-events", setting_type = "runtime-global",
+    default_value = true, order = "b-c" },
 
   -- Дерево технологий
   { type = "bool-setting", name = "sap-techtree-enabled", setting_type = "startup",

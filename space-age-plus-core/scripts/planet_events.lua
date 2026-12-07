@@ -1,0 +1,190 @@
+-- События на планетах (api.register_planet_event, mod-data "sap-planet-events").
+--
+-- Редкие и необязательные: раз в 45–90 минут (у каждого события своё) рядом с базой игроков
+-- появляется место события — тайник, иногда под охраной, или новая залежь. Место отмечается на
+-- карте, о нём сообщают ссылкой, через 30 минут оно исчезает. У некоторых событий есть опасность
+-- (например, солнечная вспышка): сначала предупреждение, потом недолгий урон тем, кто вне
+-- транспорта. События не трогают постройки — фабрика работает как прежде.
+
+local diary = require("scripts.diary")
+
+local planet_events = {}
+
+planet_events.TICK_INTERVAL = 1793
+local SITE_LIFETIME = 30 * 60 * 60
+local SITE_MIN, SITE_MAX = 100, 260 -- расстояние места события от постройки игроков
+local SITE_ENTITY = "sap-event-cache"
+local BASE_TYPES = { "assembling-machine", "furnace", "mining-drill", "lab", "radar", "roboport" }
+
+local function registry()
+  local proto = prototypes.mod_data["sap-planet-events"]
+  return proto and proto.data or {}
+end
+
+local function state()
+  storage.planet_events = storage.planet_events or { next = {}, sites = {}, hazards = {} }
+  return storage.planet_events
+end
+
+local function enabled()
+  local setting = settings.global["sap-planet-events"]
+  return setting == nil or setting.value
+end
+
+local function surface_of(def)
+  if def.surface then return game.get_surface(def.surface) end
+  local planet = game.planets[def.planet]
+  return planet and planet.surface
+end
+
+local function schedule(name, def)
+  local min, max = def.interval and def.interval[1] or 45, def.interval and def.interval[2] or 90
+  state().next[name] = game.tick + math.random(min, max) * 3600
+end
+
+--- Команда с постройками на поверхности и случайная её постройка (центр базы для места события).
+local function base_on(surface)
+  for _, force in pairs(game.forces) do
+    if #force.players > 0 or force.name == "player" then
+      local list = surface.find_entities_filtered({ force = force, type = BASE_TYPES, limit = 50 })
+      if #list > 0 then return force, list[math.random(1, #list)] end
+    end
+  end
+  return nil
+end
+
+local function gps(surface, p)
+  return string.format("[gps=%d,%d,%s]", math.floor(p.x), math.floor(p.y), surface.name)
+end
+
+--- Запускает событие сейчас. Возвращает место события или nil (нет базы на поверхности).
+function planet_events.start(name)
+  local def = registry()[name]
+  if not def then return nil end
+  local surface = surface_of(def)
+  if not surface then return nil end
+  local force, anchor = base_on(surface)
+  if not force then return nil end
+  local angle = math.random() * 2 * math.pi
+  local distance = SITE_MIN + math.random() * (SITE_MAX - SITE_MIN)
+  local target = { x = anchor.position.x + math.cos(angle) * distance, y = anchor.position.y + math.sin(angle) * distance }
+  surface.request_to_generate_chunks(target, 1)
+  surface.force_generate_chunk_requests()
+  local position = surface.find_non_colliding_position(SITE_ENTITY, target, 32, 1)
+  if not position then return nil end
+  local site = { name = name, surface = surface.name, position = position, expires = game.tick + SITE_LIFETIME,
+                 force = force.index }
+  if def.loot then
+    local cache = surface.create_entity({ name = SITE_ENTITY, position = position, force = "neutral" })
+    if cache then
+      cache.destructible = false
+      local inventory = cache.get_inventory(defines.inventory.chest)
+      for _, l in pairs(def.loot) do
+        if prototypes.item[l[1]] then inventory.insert({ name = l[1], count = l[2] }) end
+      end
+      site.cache = cache
+    end
+  end
+  if def.guards and prototypes.entity[def.guards[1]] then
+    for i = 1, def.guards[2] or 1 do
+      local a = i * 2 * math.pi / (def.guards[2] or 1)
+      local gpos = surface.find_non_colliding_position(def.guards[1],
+        { position.x + math.cos(a) * 8, position.y + math.sin(a) * 8 }, 10, 1)
+      if gpos then surface.create_entity({ name = def.guards[1], position = gpos, force = "enemy" }) end
+    end
+  end
+  if def.deposit and prototypes.entity[def.deposit.resource] then
+    local r = def.deposit.radius or 4
+    for dx = -r, r do
+      for dy = -r, r do
+        if dx * dx + dy * dy <= r * r then
+          local p = { position.x + dx, position.y + dy }
+          if surface.count_entities_filtered({ type = "resource", position = p, radius = 0.5, limit = 1 }) == 0 then
+            surface.create_entity({ name = def.deposit.resource, position = p, amount = def.deposit.amount or 2000 })
+          end
+        end
+      end
+    end
+  end
+  force.chart(surface, { { position.x - 16, position.y - 16 }, { position.x + 16, position.y + 16 } })
+  site.tag_pending = true
+  table.insert(state().sites, site)
+  force.print({ "sap-events." .. name .. "-start", gps(surface, position) })
+  diary.add(force, "event-" .. name)
+  if def.hazard then
+    table.insert(state().hazards, { surface = surface.name, until_tick = game.tick + (def.hazard.seconds or 60) * 60,
+                                    damage = def.hazard.damage or 4, type = def.hazard.type or "fire" })
+  end
+  return site
+end
+
+local function warn(name, def)
+  local surface = surface_of(def)
+  local force = surface and base_on(surface)
+  if not force then return false end
+  force.print({ "sap-events." .. name .. "-warning", def.warning })
+  return true
+end
+
+local function update_sites(s)
+  for i = #s.sites, 1, -1 do
+    local site = s.sites[i]
+    local surface = game.get_surface(site.surface)
+    local force = game.forces[site.force]
+    if site.tag_pending and surface and force and force.is_chunk_charted(surface,
+        { math.floor(site.position.x / 32), math.floor(site.position.y / 32) }) then
+      local ok, tag = pcall(force.add_chart_tag, surface, { position = site.position,
+        icon = { type = "virtual", name = "signal-info" } })
+      site.tag = ok and tag or nil
+      site.tag_pending = nil
+    end
+    if game.tick >= site.expires or not surface then
+      if site.cache and site.cache.valid then site.cache.destroy() end
+      if site.tag and site.tag.valid then site.tag.destroy() end
+      table.remove(s.sites, i)
+    end
+  end
+end
+
+--- Опасность события: урон персонажам вне транспорта (раз в секунду, вызывается из on_hazard_tick).
+function planet_events.on_hazard_tick()
+  local s = state()
+  for i = #s.hazards, 1, -1 do
+    local h = s.hazards[i]
+    if game.tick >= h.until_tick then
+      table.remove(s.hazards, i)
+    else
+      for _, player in pairs(game.connected_players) do
+        local c = player.character
+        if c and c.valid and player.surface.name == h.surface and not player.vehicle then
+          c.damage(h.damage, "neutral", h.type)
+        end
+      end
+    end
+  end
+end
+
+function planet_events.on_tick()
+  local s = state()
+  update_sites(s)
+  if not enabled() then return end
+  for name, def in pairs(registry()) do
+    if not s.next[name] then
+      schedule(name, def)
+    elseif def.warning and not (s.warned and s.warned[name]) and game.tick >= s.next[name] - def.warning * 60 then
+      s.warned = s.warned or {}
+      if warn(name, def) then s.warned[name] = true else schedule(name, def) end
+    elseif game.tick >= s.next[name] then
+      planet_events.start(name)
+      if s.warned then s.warned[name] = nil end
+      schedule(name, def)
+    end
+  end
+end
+
+--- Для тестов: активные места событий.
+function planet_events.sites()
+  return state().sites
+end
+
+return planet_events

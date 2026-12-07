@@ -9,6 +9,14 @@ require("prototypes.content")
 require("prototypes.power")
 require("prototypes.creatures")
 
+-- Событие: солнечная вспышка — минута предупреждения, минута жара вне транспорта,
+-- после неё остаются застывшие выбросы короны (кристаллы и сгустки лавы).
+sap.register_planet_event("solaris-flare", {
+  planet = "solaris", interval = { 45, 90 }, warning = 60,
+  hazard = { damage = 2, type = "fire", seconds = 60 },
+  loot = { { "sap-heat-resistant-crystal", 40 }, { "sap-lava-clot", 20 } },
+})
+
 -- Улучшенная капсула доставки (S4): без неё грузовые капсулы на Solaris не садятся.
 sap.register_no_delivery("solaris", nil, "sap-improved-delivery-capsule")
 data:extend({

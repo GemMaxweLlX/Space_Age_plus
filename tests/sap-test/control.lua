@@ -1419,6 +1419,30 @@ steps[9860] = function()
   check("analyzer: accepts the relic recipe", machine ~= nil and pcall(machine.set_recipe, "sap-relic-analysis"))
 end
 
+-- События на планетах: место события у базы, тайник или залежь, запись в дневнике.
+steps[9870] = function()
+  local cases = { { "solaris-flare", "solaris" }, { "echaris-signal", "echaris" }, { "aquara-bloom", "aquara" },
+                  { "nivar-collapse", "nivar-caves" } }
+  for _, c in pairs(cases) do
+    local surface = game.get_surface(c[2])
+    if surface then
+      local pos = surface.find_non_colliding_position("assembling-machine-1", { 0, 0 }, 60, 1)
+      surface.create_entity({ name = "assembling-machine-1", position = pos, force = "player" })
+      local site = remote.call("sap-core", "test_planet_event", c[1])
+      check("planet event " .. c[1] .. ": site near the base", site ~= nil, c[2])
+      if site and c[1] == "nivar-collapse" then
+        local ore = surface.count_entities_filtered({ name = "sap-nivalite", position = site.position, radius = 6 })
+        check("planet event nivar-collapse: new deposit", ore > 20, ore)
+      elseif site then
+        check("planet event " .. c[1] .. ": cache with loot", site.cache ~= nil and site.cache.valid
+              and not site.cache.get_inventory(defines.inventory.chest).is_empty())
+      end
+      check("planet event " .. c[1] .. ": diary entry", has_entry_early("player", "event-" .. c[1]))
+    end
+  end
+  check("planet event solaris-flare: heat hazard", remote.call("sap-core", "test_planet_event_hazards") >= 1)
+end
+
 steps[9850] = function()
   local rec = remote.call("sap-core", "dungeon_record", "aquilo")
   local inventory = rec.final_cache and rec.final_cache.get_inventory(defines.inventory.chest)

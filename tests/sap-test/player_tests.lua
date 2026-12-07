@@ -201,7 +201,7 @@ function player_tests.register(steps, check, finish)
     remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = "sap-map-legend" })
     root = p.gui.screen["informatron"]
     local legend = root and find(root, function(e) return e.type == "table" end)
-    check("player guide: map legend page", legend ~= nil and #legend.children == 10, legend and #legend.children)
+    check("player guide: map legend page", legend ~= nil and #legend.children == 12, legend and #legend.children)
     -- Биография: помнит Вулканус и кто высадился первым.
     local bio = remote.call("sap-guide", "biography", p.force.name)
     local vulcanus

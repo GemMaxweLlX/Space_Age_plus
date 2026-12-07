@@ -15,6 +15,7 @@ local achievements = require("scripts.achievements")
 local map_markers = require("scripts.map_markers")
 local guide = require("scripts.guide")
 local ancients = require("scripts.ancients")
+local planet_events = require("scripts.planet_events")
 map_markers.is_scouted = exploration.is_scouted
 exploration.on_scouted = map_markers.on_scouted
 table.insert(events.listeners, achievements.on_event)
@@ -133,6 +134,9 @@ script.on_nth_tick(techtree.AUTO_INTERVAL + 1, techtree.on_auto_tick)
 script.on_event(defines.events.on_chunk_charted, map_markers.on_chunk_charted)
 script.on_event(defines.events.on_surface_created, map_markers.on_surface_created)
 script.on_nth_tick(map_markers.SCANNER_CHECK, map_markers.on_scanner_tick)
+-- События на планетах.
+script.on_nth_tick(planet_events.TICK_INTERVAL, planet_events.on_tick)
+script.on_nth_tick(59, planet_events.on_hazard_tick)
 script.on_event(defines.events.on_gui_selection_state_changed, techtree.on_gui_selection_state_changed)
 script.on_event(defines.events.on_entity_settings_pasted, techtree.on_entity_settings_pasted)
 script.on_event(defines.events.on_cargo_pod_finished_descending, diary.on_cargo_pod_finished_descending)
@@ -253,6 +257,11 @@ remote.add_interface("sap-core", {
   test_story_gift = function(force_name) story.gift(game.forces[force_name]) end,
   test_story_recharge = function(force_name) story.test_recharge(game.forces[force_name]) end,
   test_set_story_victory = function(value) settings.global["sap-story-victory"] = { value = value } end, -- luacheck: ignore 122
+  test_planet_event = function(name)
+    local site = planet_events.start(name)
+    return site and { position = site.position, surface = site.surface, cache = site.cache } or nil
+  end,
+  test_planet_event_hazards = function() return #storage.planet_events.hazards end,
   test_scan = function(entity)
     local record = map_markers.scanner(entity)
     return record and { found = map_markers.scan(record), radius = record.radius } or nil

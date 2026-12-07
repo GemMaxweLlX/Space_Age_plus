@@ -44,3 +44,10 @@ data:extend({
     unit = { count = 200, time = 30, ingredients = { { "automation-science-pack", 1 }, { "logistic-science-pack", 1 } } },
   },
 })
+
+-- Место события на планете (scripts/planet_events.lua): тайник, исчезает через 30 минут.
+local event_cache = util.table.deepcopy(data.raw.container["crash-site-chest-1"])
+event_cache.name = "sap-event-cache"
+event_cache.inventory_size = 16
+event_cache.minable = nil
+data:extend({ event_cache })

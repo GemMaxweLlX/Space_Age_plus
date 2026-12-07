@@ -451,6 +451,29 @@ function api.register_story_chapter(planet)
   mod_data(api.STORY_CHAPTERS)[planet] = true
 end
 
+-- События на планетах -------------------------------------------------------------------------
+
+api.PLANET_EVENTS = "sap-planet-events"
+
+--- Редкое событие на планете (scripts/planet_events.lua). Раз в interval минут (случайно между
+--- двумя числами) рядом с базой игроков на поверхности появляется место события: оно отмечается
+--- на карте, о нём сообщают ссылкой, через 30 минут оно исчезает.
+--- def = {
+---   planet = "solaris", surface = "solaris" (необязательно: другая поверхность, например пещеры),
+---   interval = { 45, 90 },                            -- минуты между событиями
+---   warning = 60,                                     -- секунды предупреждения (необязательно)
+---   loot = { { "item-name", count }, ... },           -- тайник на месте события (необязательно)
+---   guards = { "unit-name", count },                  -- охрана тайника (необязательно)
+---   deposit = { resource = "name", amount = 5000, radius = 4 }, -- новая залежь (необязательно)
+---   hazard = { damage = 4, type = "fire", seconds = 60 }, -- урон персонажам вне транспорта (необязательно)
+--- }
+--- Тексты: [sap-events] <name>-warning / <name>-start (__1__ — ссылка на место),
+--- дневник: [sap-diary-title] / [sap-diary-text] event-<name>.
+function api.register_planet_event(name, def)
+  assert(def.planet, "register_planet_event: planet required")
+  mod_data(api.PLANET_EVENTS)[name] = def
+end
+
 -- Карты планет ------------------------------------------------------------------------------
 
 api.MAP_MARKERS = "sap-map-markers"
