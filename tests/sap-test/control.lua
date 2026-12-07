@@ -507,6 +507,9 @@ end
 steps[185] = function()
   if not techtree_on() then return end
   local surface = game.surfaces.nauvis
+  -- Место для машин должно быть сгенерировано, иначе поиска свободного места может не найтись.
+  surface.request_to_generate_chunks({ 250, 200 }, 3)
+  surface.force_generate_chunk_requests()
   local function machine(near, quality)
     local pos = surface.find_non_colliding_position("assembling-machine-2", near, 40, 4)
     local e = surface.create_entity({ name = "assembling-machine-2", position = pos, force = "player", quality = quality,

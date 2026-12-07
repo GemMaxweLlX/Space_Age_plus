@@ -17,7 +17,7 @@ sap.register_planet_event("aquara-bloom", {
 -- Событие: окно штиля — 5 минут буря стихает, торнадо рассеиваются.
 sap.register_planet_event("aquara-calm", {
   planet = "aquara", interval = { 60, 120 },
-  effect = { "sap-aquara", "event_calm", seconds = 300 },
+  effect = { interface = "sap-aquara", call = "event_calm", seconds = 300 },
 })
 
 -- Подсказки (окно «Советы и подсказки», раздел Space Age+).

@@ -82,9 +82,9 @@ local function start_effect(name, def, surface)
   if #forces == 0 then return nil end
   local effect = def.effect
   local ticks = (effect.seconds or 300) * 60
-  local interface = remote.interfaces[effect[1]]
-  if not (interface and interface[effect[2]]) then return nil end
-  remote.call(effect[1], effect[2], ticks)
+  local interface = remote.interfaces[effect.interface]
+  if not (interface and interface[effect.call]) then return nil end
+  remote.call(effect.interface, effect.call, ticks)
   local indices = {}
   for _, force in pairs(forces) do
     indices[#indices + 1] = force.index

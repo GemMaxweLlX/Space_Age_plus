@@ -20,7 +20,7 @@ sap.register_planet_event("solaris-flare", {
 -- Событие: тень протуберанца — 5 минут корона тускнеет, машины на Solaris остывают.
 sap.register_planet_event("solaris-shade", {
   planet = "solaris", interval = { 60, 120 },
-  effect = { "sap-solaris", "event_shade", seconds = 300 },
+  effect = { interface = "sap-solaris", call = "event_shade", seconds = 300 },
 })
 
 -- Улучшенная капсула доставки (S4): без неё грузовые капсулы на Solaris не садятся.

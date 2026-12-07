@@ -19,7 +19,7 @@ sap.register_planet_event("nivar-collapse", {
 -- Событие: тёплый фронт — криобуря стихает, и 10 минут новой не будет.
 sap.register_planet_event("nivar-warm-front", {
   planet = "nivar", interval = { 60, 120 },
-  effect = { "sap-nivar", "event_warm_front", seconds = 600 },
+  effect = { interface = "sap-nivar", call = "event_warm_front", seconds = 600 },
 })
 
 -- Хардкор «Без доставки с платформы».
