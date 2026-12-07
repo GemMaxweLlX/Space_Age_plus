@@ -3,26 +3,33 @@ local overheat = require("scripts.overheat")
 local creatures = require("scripts.creatures")
 local power = require("scripts.power")
 
+local sap_registry = require("__space-age-plus-core__.sap_registry")
+
 script.on_init(function()
   creatures.on_init()
   overheat.rescan()
 end)
 script.on_configuration_changed(function()
+  sap_registry.reset_all()
   creatures.on_init()
   overheat.rescan()
 end)
 
--- Перегрев: список машин ведётся по событиям.
+-- Перегрев: список машин ведётся по событиям; захватчики луча — тоже (sap_registry).
 local machine_filter = {
   { filter = "type", type = "assembling-machine" }, { filter = "type", type = "furnace" },
   { filter = "type", type = "mining-drill" }, { filter = "type", type = "lab" },
 }
-for _, e in pairs({ defines.events.on_built_entity, defines.events.on_robot_built_entity,
-                    defines.events.script_raised_built, defines.events.script_raised_revive }) do
-  script.on_event(e, function(event) overheat.track(event.entity) end, machine_filter)
+local built_filter = sap_registry.filters(machine_filter, power.catchers:event_filter())
+local function on_built(entity)
+  overheat.track(entity)
+  power.catchers:add(entity)
 end
-for _, e in pairs({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity,
-                    defines.events.on_entity_died, defines.events.script_raised_destroy }) do
+for _, e in pairs(sap_registry.BUILT_EVENTS) do
+  script.on_event(e, function(event) on_built(event.entity) end, built_filter)
+end
+script.on_event(defines.events.on_entity_cloned, function(event) on_built(event.destination) end, built_filter)
+for _, e in pairs(sap_registry.REMOVED_EVENTS) do
   script.on_event(e, function(event) overheat.untrack(event.entity) end, machine_filter)
 end
 script.on_nth_tick(overheat.TICK_INTERVAL, overheat.on_tick)

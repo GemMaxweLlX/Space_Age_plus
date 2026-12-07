@@ -17,6 +17,7 @@ local guide = require("scripts.guide")
 local ancients = require("scripts.ancients")
 local planet_events = require("scripts.planet_events")
 local notify = require("scripts.notify")
+local sap_registry = require("sap_registry")
 map_markers.is_scouted = exploration.is_scouted
 exploration.on_scouted = map_markers.on_scouted
 table.insert(events.listeners, achievements.on_event)
@@ -33,6 +34,7 @@ script.on_init(function()
 end)
 
 script.on_configuration_changed(function()
+  sap_registry.reset_all()
   oxygen.on_configuration_changed()
   exploration.on_configuration_changed()
   techtree.on_configuration_changed()
@@ -93,22 +95,34 @@ script.on_event(defines.events.on_chunk_generated, function(event)
 end)
 
 -- Постройка: телескоп, бонусы качества, дневник (все постройки игрока).
-for _, e in pairs({ defines.events.on_built_entity, defines.events.on_robot_built_entity,
-                    defines.events.script_raised_built, defines.events.script_raised_revive }) do
+-- Постройки на космических платформах и копии (on_entity_cloned) тоже считаются: без этого
+-- машины, построенные на платформе, не получали бонус качества.
+local CLONE_HELPERS = { ["sap-tech-bonus-beacon"] = true, [techtree.AUTO_POWER] = true }
+local function on_built(event, entity, cloned)
+  if entity.name == "sap-telescope" then exploration.on_built(event) end
+  quality_bonus.on_built(event)
+  if not cloned then diary.on_built(event) end
+  story.on_built(entity)
+  cores.on_built(entity)
+  techtree.on_built(entity)
+  map_markers.on_built(entity)
+  condensing.on_built(entity)
+end
+for _, e in pairs(sap_registry.BUILT_EVENTS) do
   script.on_event(e, function(event)
     local entity = event.entity
-    if not (entity and entity.valid) then return end
-    if entity.name == "sap-telescope" then exploration.on_built(event) end
-    quality_bonus.on_built(event)
-    diary.on_built(event)
-    story.on_built(entity)
-    cores.on_built(entity)
-    techtree.on_built(entity)
-    map_markers.on_built(entity)
+    if entity and entity.valid then on_built(event, entity, false) end
   end)
 end
+script.on_event(defines.events.on_entity_cloned, function(event)
+  local entity = event.destination
+  -- Служебные сущности (невидимый маяк бонуса, питание автодешифратора) копируются вместе
+  -- с машиной: копию убираем, скопированная машина получит свою.
+  if entity and entity.valid and CLONE_HELPERS[entity.name] then entity.destroy() return end
+  if entity and entity.valid then on_built({ entity = entity, tick = event.tick, name = event.name }, entity, true) end
+end)
 for _, e in pairs({ defines.events.on_player_mined_entity, defines.events.on_robot_mined_entity,
-                    defines.events.script_raised_destroy }) do
+                    defines.events.on_space_platform_mined_entity, defines.events.script_raised_destroy }) do
   script.on_event(e, function(event)
     quality_bonus.on_removed(event)
     techtree.on_removed(event)

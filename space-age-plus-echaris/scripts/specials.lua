@@ -1,5 +1,7 @@
 -- Силовой барьер, костюм стелса, взлом Механитов.
 
+local sap_registry = require("__space-age-plus-core__.sap_registry")
+
 local specials = {}
 
 specials.TICK_INTERVAL = 30
@@ -18,26 +20,29 @@ local HACK_CHANCE = 0.5
 local HACKABLE = { ["sap-sentinel"] = true, ["sap-stormbringer"] = true, ["sap-disruptor"] = true,
                    ["sap-annihilator"] = true }
 
-local function barriers(surface)
-  local names = {}
-  for name in pairs(BARRIERS) do names[#names + 1] = name end
-  return surface.find_entities_filtered({ name = names })
+-- Барьеры ведутся по событиям постройки: раньше их искали по всем поверхностям дважды в секунду.
+local barrier_names = {}
+for name in pairs(BARRIERS) do barrier_names[#barrier_names + 1] = name end
+table.sort(barrier_names)
+specials.barriers = sap_registry.new("force-barriers", { names = barrier_names })
+
+local function run_barrier(barrier)
+  local rule = BARRIERS[barrier.name]
+  if barrier.energy < rule.cost then return end
+  for _, unit in pairs(barrier.surface.find_entities_filtered({
+    type = { "unit", "spider-unit" }, position = barrier.position, radius = rule.radius,
+  })) do
+    if barrier.energy < rule.cost then break end
+    if unit.valid and unit.force ~= barrier.force and not unit.force.get_cease_fire(barrier.force) then
+      barrier.energy = barrier.energy - rule.cost
+      unit.die(barrier.force, barrier)
+    end
+  end
 end
 
-local function run_barriers(surface)
-  for _, barrier in pairs(barriers(surface)) do
-    local rule = BARRIERS[barrier.name]
-    if barrier.energy >= rule.cost then
-      for _, unit in pairs(surface.find_entities_filtered({
-        type = { "unit", "spider-unit" }, position = barrier.position, radius = rule.radius,
-      })) do
-        if barrier.energy < rule.cost then break end
-        if unit.valid and unit.force ~= barrier.force and not unit.force.get_cease_fire(barrier.force) then
-          barrier.energy = barrier.energy - rule.cost
-          unit.die(barrier.force, barrier)
-        end
-      end
-    end
+local function run_barriers()
+  for _, barrier in pairs(specials.barriers:list()) do
+    if barrier.valid and not barrier.surface.platform then run_barrier(barrier) end
   end
 end
 
@@ -70,9 +75,7 @@ local function run_stealth(surface)
 end
 
 function specials.on_tick()
-  for _, surface in pairs(game.surfaces) do
-    if not surface.platform then run_barriers(surface) end
-  end
+  run_barriers()
   local echaris = game.get_surface("echaris")
   if echaris then run_stealth(echaris) end
 end

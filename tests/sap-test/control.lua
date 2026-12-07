@@ -590,7 +590,8 @@ steps[210] = function()
   local bpos = surface.find_non_colliding_position("sap-super-boiler", { 0, 120 }, 80, 4)
   local boiler = surface.create_entity({ name = "sap-super-boiler", position = bpos, force = "player" })
   local catcher = surface.create_entity({ name = "sap-ray-catcher",
-    position = surface.find_non_colliding_position("sap-ray-catcher", { bpos.x + 5, bpos.y }, 10, 1), force = "player" })
+    position = surface.find_non_colliding_position("sap-ray-catcher", { bpos.x + 5, bpos.y }, 10, 1), force = "player",
+    raise_built = true })
   storage.sb_boiler, storage.sb_start = boiler, boiler.temperature
   remote.call("sap-solaris", "charge_catcher", catcher, 5000000000)
 
@@ -602,7 +603,8 @@ steps[210] = function()
     if center then
       local placed = {}
       local function put(name, dx, dy)
-        local e = surface.create_entity({ name = name, position = { center.x + dx, center.y + dy }, force = "player" })
+        local e = surface.create_entity({ name = name, position = { center.x + dx, center.y + dy }, force = "player",
+                                          raise_built = true })
         if e then placed[#placed + 1] = e end
         return e
       end
@@ -729,7 +731,7 @@ steps[3000] = function()
   local force = game.forces.player
   -- Барьер
   local bpos = clear_spot(surface, { -150, 150 })
-  local barrier = surface.create_entity({ name = "sap-force-barrier", position = bpos, force = force })
+  local barrier = surface.create_entity({ name = "sap-force-barrier", position = bpos, force = force, raise_built = true })
   barrier.energy = 50000000
   storage.barrier, storage.barrier_units = barrier, {}
   for i = 1, 3 do

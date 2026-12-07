@@ -1,6 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-11-09
+  Bugfixes:
+    - Buildings placed on space platforms and copies made with entity cloning are now handled like any other building: quality technology bonuses, automatic decipherers, scanners; Solaris overheating and the Nivar cryostorm see cloned machines. The hidden bonus beacon and decipherer power of a cloned machine are not duplicated.
   Major Features:
     - Oxygen system: collector, generator, distributor, armor tanks, emergency system.
     - Planet exploration: telescope, generation 1 and 2 satellites.
@@ -46,3 +48,5 @@ Date: 2026-11-09
 
   Optimizations:
     - Mod data tables are read once instead of being copied on every call (technology bonuses, hidden tree, exploration, capture, condensing, delivery, planet events): rebuilding 2400 bonus beacons after a mod update takes 76 ms instead of 394 ms; automatic decipherers cost 7x less.
+    - Condensing turbines, Echaris force barriers, storm stabilizers, roboports and Solaris ray catchers are kept in lists updated on build events (sap_registry) instead of being searched for across whole surfaces every 0.5-2 s; each list is rebuilt every 10 minutes in case another mod creates them without raise_built.
+    - Solaris overheating and the Nivar cryostorm keep machines in five buckets, so each check walks only its fifth of the machines; the full rescan runs every 10 minutes instead of every 50 seconds.

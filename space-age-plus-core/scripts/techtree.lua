@@ -54,6 +54,7 @@ local FRAME_CHOICE = "sap_techtree_choice"
 
 local AUTO = "sap-auto-decipherer"
 local AUTO_POWER = "sap-auto-decipherer-power"
+techtree.AUTO_POWER = AUTO_POWER
 local FRAME_AUTO = "sap_techtree_auto"
 techtree.AUTO_INTERVAL = 600 -- цикл автоматического дешифратора, тиков
 local AUTO_ENERGY = 5000000 -- Дж на одну расшифровку (5 МДж: 500 кВт за цикл)

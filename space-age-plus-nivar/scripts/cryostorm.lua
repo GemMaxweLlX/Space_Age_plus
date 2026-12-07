@@ -174,32 +174,39 @@ end
 
 -- Список машин ведётся по событиям постройки и разборки; раз в RESCAN_CYCLES циклов —
 -- полный пересчёт (на случай построек от других модов без события). Всё в storage.
-local RESCAN_CYCLES = 10
+-- Машины лежат в PHASES корзинах (по unit_number), чтобы каждая проверка проходила
+-- только свою пятую часть, а не перебирала весь список.
+local RESCAN_CYCLES = 120 -- полный пересчёт раз в 10 минут
 local MACHINE_SET = {}
 for _, t in pairs(MACHINE_TYPES) do MACHINE_SET[t] = true end
 
 function cryostorm.rescan()
   local s = state()
-  s.machines = {}
+  s.machines = nil -- старый формат (до корзин)
+  s.buckets = {}
+  for phase = 0, PHASES - 1 do s.buckets[phase] = {} end
   local surface = game.get_surface(SURFACE)
   if not surface then return end
   for _, machine in pairs(surface.find_entities_filtered({ type = MACHINE_TYPES })) do
-    s.machines[machine.unit_number] = machine
+    local id = machine.unit_number
+    s.buckets[id % PHASES][id] = machine
   end
 end
 
 function cryostorm.track(entity)
   if entity and entity.valid and MACHINE_SET[entity.type] and entity.surface.name == SURFACE then
     local s = state()
-    s.machines = s.machines or {}
-    s.machines[entity.unit_number] = entity
+    if not s.buckets then return end -- соберётся при пересчёте
+    local id = entity.unit_number
+    s.buckets[id % PHASES][id] = entity
   end
 end
 
 function cryostorm.untrack(entity)
   if entity and entity.valid and entity.unit_number then
     local s = state()
-    if s.machines then s.machines[entity.unit_number] = nil end
+    local id = entity.unit_number
+    if s.buckets then s.buckets[id % PHASES][id] = nil end
     s.cold[entity.unit_number] = nil
     if s.passive then s.passive[entity.unit_number] = nil end
   end
@@ -228,36 +235,34 @@ function cryostorm.on_tick()
   if s.phase == 0 or not s.zones then
     update_storm(surface, s)
     s.cycles = (s.cycles or 0) + 1
-    if not s.machines or s.cycles % RESCAN_CYCLES == 1 then cryostorm.rescan() end
+    if not s.buckets or s.cycles % RESCAN_CYCLES == 1 then cryostorm.rescan() end
     refresh_zones(surface, s)
   end
 
-  local phase = s.phase
-  for id, machine in pairs(s.machines) do
-    if id % PHASES == phase then
-      if not machine.valid then
-        s.machines[id] = nil
-        s.cold[id] = nil
-        if s.passive then s.passive[id] = nil end
+  local bucket = s.buckets and s.buckets[s.phase] or {}
+  for id, machine in pairs(bucket) do
+    if not machine.valid then
+      bucket[id] = nil
+      s.cold[id] = nil
+      if s.passive then s.passive[id] = nil end
+    else
+      local p = machine.position
+      local value = s.cold[id] or 0
+      if s.active and not in_zone(s.zones, s.cell, p.x, p.y) then
+        value = math.min(MAX_COLD, value + passive_factor(surface, machine, s))
       else
-        local p = machine.position
-        local value = s.cold[id] or 0
-        if s.active and not in_zone(s.zones, s.cell, p.x, p.y) then
-          value = math.min(MAX_COLD, value + passive_factor(surface, machine, s))
-        else
-          value = math.max(0, value - 3)
-        end
-        local old_stage = stage_of(s.cold[id] or 0)
-        local first = s.cold[id] == nil
-        s.cold[id] = value
-        local stage = stage_of(value)
-        if stage ~= old_stage or first then
-          machine.custom_status = STATUS[stage]
-          machine.disabled_by_script = stage == "stopped" or stage == "broken"
-        end
-        if stage == "broken" then
-          machine.damage(machine.max_health * BROKEN_DAMAGE_FRACTION, "neutral", "physical")
-        end
+        value = math.max(0, value - 3)
+      end
+      local old_stage = stage_of(s.cold[id] or 0)
+      local first = s.cold[id] == nil
+      s.cold[id] = value
+      local stage = stage_of(value)
+      if stage ~= old_stage or first then
+        machine.custom_status = STATUS[stage]
+        machine.disabled_by_script = stage == "stopped" or stage == "broken"
+      end
+      if stage == "broken" then
+        machine.damage(machine.max_health * BROKEN_DAMAGE_FRACTION, "neutral", "physical")
       end
     end
   end

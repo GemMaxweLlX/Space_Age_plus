@@ -1,20 +1,30 @@
 -- space-age-plus-echaris: runtime-логика (docs: Echaris; Вопросы реализации → I6).
 local storm = require("scripts.storm")
 
+local sap_registry = require("__space-age-plus-core__.sap_registry")
+local specials = require("scripts.specials")
+
 script.on_init(storm.on_init)
-script.on_configuration_changed(storm.on_configuration_changed)
+script.on_configuration_changed(function()
+  sap_registry.reset_all()
+  storm.on_configuration_changed()
+end)
 script.on_nth_tick(storm.TICK_INTERVAL, storm.on_tick)
 script.on_event(defines.events.on_surface_created, storm.on_surface_created)
 
-local built_filter = { { filter = "name", name = "sap-storm-stabilizer" } }
-for _, e in pairs({
-  defines.events.on_built_entity,
-  defines.events.on_robot_built_entity,
-  defines.events.script_raised_built,
-  defines.events.script_raised_revive,
-}) do
-  script.on_event(e, storm.on_stabilizer_built, built_filter)
+-- Постройка: стабилизаторы, роботодоки Echaris и силовые барьеры ведутся списками (sap_registry).
+local function on_built(entity)
+  if not (entity and entity.valid) then return end
+  if entity.name == "sap-storm-stabilizer" then storm.on_stabilizer_built({ entity = entity }) end
+  storm.roboports:add(entity)
+  specials.barriers:add(entity)
 end
+local built_filter = sap_registry.filters(
+  { { filter = "name", name = "sap-storm-stabilizer" } }, storm.roboports:event_filter(), specials.barriers:event_filter())
+for _, e in pairs(sap_registry.BUILT_EVENTS) do
+  script.on_event(e, function(event) on_built(event.entity) end, built_filter)
+end
+script.on_event(defines.events.on_entity_cloned, function(event) on_built(event.destination) end, built_filter)
 
 -- Механиты
 local mechanites = require("scripts.mechanites")
@@ -36,7 +46,6 @@ script.on_nth_tick(mechanites.PATROL_INTERVAL + 5, function()
 end)
 
 -- Силовой барьер, стелс, взлом
-local specials = require("scripts.specials")
 script.on_nth_tick(specials.TICK_INTERVAL, specials.on_tick)
 script.on_event(defines.events.on_script_trigger_effect, specials.on_script_trigger_effect)
 
