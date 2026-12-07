@@ -6,6 +6,8 @@
 -- Сила бури меняется: модули стабилизаторов меняет скрипт (control.lua).
 
 local util = require("util")
+local sap = require("__space-age-plus-core__.prototypes.api")
+local SPRITES = require("prototypes.sprites.storm-stabilizer")
 
 local TINT = { r = 0.75, g = 0.7, b = 1.0, a = 1.0 }
 
@@ -53,6 +55,18 @@ stabilizer.supply_area_distance = 12
 stabilizer.energy_usage = "800kW"
 stabilizer.fast_replaceable_group = nil
 stabilizer.next_upgrade = nil
+-- своя модель: три сгустка поля бегут по кольцу над разрядником, ядро пульсирует
+stabilizer.graphics_set = {
+  animation_progress = 1,
+  module_icons_suppressed = true,
+  animation_list = {
+    {
+      render_layer = "object",
+      always_draw = true,
+      animation = sap.rendered_layers(SPRITES, "animation", { frames = SPRITES.main.count, speed = 0.4 }),
+    },
+  },
+}
 
 data:extend({
   stabilizer,

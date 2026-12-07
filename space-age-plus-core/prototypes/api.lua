@@ -197,6 +197,32 @@ function api.upgrade(def)
   return entity, item
 end
 
+--- Слои графики из описания, которое пишет tools/icons3d/pack_entities.py
+--- (prototypes/sprites/<имя>.lua): основной лист и тень.
+--- kind: "animation" — кадры анимации, "rotated" — направления (радар), "sprite" — один кадр.
+--- opts: main — другой лист вместо desc.main (например desc.idle), speed — скорость анимации,
+---       frames — сколько кадров у анимации (тень из одного кадра повторяется столько раз).
+function api.rendered_layers(desc, kind, opts)
+  opts = opts or {}
+  local function layer(l, shadow)
+    local out = {
+      filename = l.filename, width = l.width, height = l.height, shift = l.shift, scale = l.scale,
+      draw_as_shadow = shadow or nil,
+    }
+    if kind == "rotated" then
+      out.direction_count = l.count
+      out.line_length = l.line_length
+    elseif kind == "animation" then
+      out.frame_count = l.count
+      out.line_length = l.line_length
+      out.animation_speed = opts.speed or 0.5
+      if l.count == 1 and (opts.frames or 1) > 1 then out.repeat_count = opts.frames end
+    end
+    return out
+  end
+  return { layers = { layer(opts.main or desc.main, false), layer(desc.shadow, true) } }
+end
+
 api.NO_DELIVERY = "sap-no-delivery-planets"
 
 --- Хардкор «Без доставки с платформы»: если настройка включена, грузовые капсулы с платформ
