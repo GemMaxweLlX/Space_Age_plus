@@ -503,6 +503,50 @@ steps[4610] = function()
   check("I3: one bonus beacon per building", beacons == 1, beacons)
 end
 
+-- «Качественное качество» и качество DLC, модули, маяки: эффекты складываются, ничто не теряется.
+steps[185] = function()
+  if not techtree_on() then return end
+  local surface = game.surfaces.nauvis
+  local function machine(near, quality)
+    local pos = surface.find_non_colliding_position("assembling-machine-2", near, 40, 4)
+    local e = surface.create_entity({ name = "assembling-machine-2", position = pos, force = "player", quality = quality,
+                                      raise_built = true })
+    e.set_recipe("iron-gear-wheel")
+    return e
+  end
+  storage.qx = {
+    plain = machine({ 200, 200 }),
+    rare = machine({ 230, 200 }, "rare"),
+    module = machine({ 260, 200 }),
+    beacon = machine({ 300, 200 }),
+  }
+  storage.qx.module.get_module_inventory().insert({ name = "speed-module", count = 1 })
+  -- Обычный маяк со своим питанием рядом с последней машиной.
+  local m = storage.qx.beacon
+  local bpos = surface.find_non_colliding_position("beacon", { m.position.x + 3.5, m.position.y }, 3, 0.5)
+  local beacon = surface.create_entity({ name = "beacon", position = bpos, force = "player" })
+  beacon.get_module_inventory().insert({ name = "speed-module", count = 1 })
+  local ppos = surface.find_non_colliding_position("electric-energy-interface", { bpos.x, bpos.y + 3 }, 6, 1)
+  storage.qx.power = surface.create_entity({ name = "electric-energy-interface", position = ppos, force = "player" })
+  surface.create_entity({ name = "medium-electric-pole", force = "player",
+    position = surface.find_non_colliding_position("medium-electric-pole", { bpos.x, bpos.y + 1.5 }, 3, 0.5) })
+end
+
+steps[188] = function()
+  if not techtree_on() then return end
+  local q = storage.qx
+  local function speed(e) return e.valid and (e.effects.speed or 0) or 0 end
+  local tech = speed(q.plain)
+  check("quality mix: technology bonus active", tech > 0.09, tech)
+  check("quality mix: DLC quality machine keeps the technology bonus", math.abs(speed(q.rare) - tech) < 0.001, speed(q.rare))
+  check("quality mix: DLC quality still raises crafting speed", q.rare.crafting_speed > q.plain.crafting_speed,
+        q.rare.crafting_speed .. " vs " .. q.plain.crafting_speed)
+  local module = prototypes.item["speed-module"].module_effects.speed
+  check("quality mix: module adds on top of the technology bonus", math.abs(speed(q.module) - (tech + module)) < 0.001,
+        speed(q.module))
+  check("quality mix: a regular beacon adds on top too", speed(q.beacon) > tech + 0.001, speed(q.beacon))
+end
+
 -- Тики 190+: захват ульев SA+ ----------------------------------------------------------
 steps[190] = function()
   local surface = game.surfaces["solaris"]
