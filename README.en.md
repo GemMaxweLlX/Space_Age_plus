@@ -63,6 +63,13 @@ game that is already running, `MODE=player` runs with a real (headless) player t
 oxygen and the elevator. The suite starts with a progression audit that proves every
 technology is reachable from a fresh start.
 
+## CI
+
+GitHub Actions runs `luacheck`, `tools/check-versions.py` (info.json, changelog.txt and the README
+table must agree) and the in-game tests in all four modes on every pull request. The in-game tests need
+the `FACTORIO_USERNAME` and `FACTORIO_TOKEN` repository secrets to download Informatron from the mod
+portal; without them they are skipped.
+
 ## License
 
 MIT, see [LICENSE](LICENSE).
