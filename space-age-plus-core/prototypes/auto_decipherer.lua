@@ -7,7 +7,7 @@ local tint = { r = 0.5, g = 0.4, b = 1.0 }
 
 local box = util.table.deepcopy(data.raw.container["steel-chest"])
 box.name = "sap-auto-decipherer"
-box.icons = { { icon = "__base__/graphics/icons/steel-chest.png", icon_size = 64, tint = tint } }
+box.icons = { { icon = "__space-age-plus-core__/graphics/icons/auto-decipherer.png", icon_size = 64 } }
 box.icon = nil
 box.minable = { mining_time = 0.5, result = "sap-auto-decipherer" }
 box.inventory_size = 24

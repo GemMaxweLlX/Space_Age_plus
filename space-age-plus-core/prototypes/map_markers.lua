@@ -12,7 +12,7 @@ local TINT = { r = 0.6, g = 0.9, b = 1, a = 1 }
 
 local scanner = util.table.deepcopy(data.raw.radar["radar"])
 scanner.name = "sap-planetary-scanner"
-scanner.icons = { { icon = "__base__/graphics/icons/radar.png", icon_size = 64, tint = TINT } }
+scanner.icons = { { icon = "__space-age-plus-core__/graphics/icons/planetary-scanner.png", icon_size = 64 } }
 scanner.icon = nil
 scanner.minable = { mining_time = 0.5, result = "sap-planetary-scanner" }
 scanner.energy_usage = "1MW"
