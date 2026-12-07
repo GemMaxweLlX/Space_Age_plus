@@ -12,6 +12,9 @@ local story = require("scripts.story")
 local cores = require("scripts.cores")
 local events = require("scripts.events")
 local achievements = require("scripts.achievements")
+local map_markers = require("scripts.map_markers")
+map_markers.is_scouted = exploration.is_scouted
+exploration.on_scouted = map_markers.on_scouted
 table.insert(events.listeners, achievements.on_event)
 dungeon.on_event = events.handle
 cores.on_bonus = function(force, planet) events.handle("pedestal", force, planet) end
@@ -30,6 +33,7 @@ script.on_configuration_changed(function()
   exploration.on_configuration_changed()
   techtree.on_configuration_changed()
   quality_bonus.on_configuration_changed()
+  map_markers.on_configuration_changed()
   dungeon.on_init()
   dungeon.add_missing_entrances()
   cores.on_configuration_changed()
@@ -122,6 +126,9 @@ end)
 script.on_nth_tick(diary.TICK_INTERVAL, diary.on_tick)
 script.on_nth_tick(120 + 7, techtree.on_tick)
 script.on_nth_tick(techtree.AUTO_INTERVAL + 1, techtree.on_auto_tick)
+-- Карты планет: метки на разведанных планетах.
+script.on_event(defines.events.on_chunk_charted, map_markers.on_chunk_charted)
+script.on_event(defines.events.on_surface_created, map_markers.on_surface_created)
 script.on_event(defines.events.on_gui_selection_state_changed, techtree.on_gui_selection_state_changed)
 script.on_event(defines.events.on_entity_settings_pasted, techtree.on_entity_settings_pasted)
 script.on_event(defines.events.on_cargo_pod_finished_descending, diary.on_cargo_pod_finished_descending)
@@ -231,6 +238,11 @@ remote.add_interface("sap-core", {
   test_story_gift = function(force_name) story.gift(game.forces[force_name]) end,
   test_story_recharge = function(force_name) story.test_recharge(game.forces[force_name]) end,
   test_set_story_victory = function(value) settings.global["sap-story-victory"] = { value = value } end, -- luacheck: ignore 122
+  test_scout = function(force_name, planet)
+    local s = storage.exploration and storage.exploration[game.forces[force_name].index]
+    if s then s.scouted[planet], s.found[planet] = true, true end
+    map_markers.on_scouted(game.forces[force_name], planet)
+  end,
   test_quality_refresh = function() quality_bonus.on_configuration_changed() end,
   researched_tiers = function(force_name, tech) return quality_bonus.researched_tiers(game.forces[force_name], tech) end,
   researched_quality = function(force_name, tech) return quality_bonus.researched_quality(game.forces[force_name], tech) end,

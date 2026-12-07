@@ -18,6 +18,8 @@ data:extend({
   -- Исследование планет
   { type = "bool-setting", name = "sap-exploration-vanilla-planets", setting_type = "startup",
     default_value = true, order = "b-a" },
+  { type = "bool-setting", name = "sap-map-markers", setting_type = "runtime-global",
+    default_value = true, order = "b-b" },
 
   -- Дерево технологий
   { type = "bool-setting", name = "sap-techtree-enabled", setting_type = "startup",

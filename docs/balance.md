@@ -425,11 +425,12 @@
 | Хардкор: агрессивные мобы на Solaris (`sap-hardcore-solaris-aggressive`) | startup | False |  |
 | Хардкор: строгий кислород (`sap-hardcore-strict-oxygen`) | runtime-global | False |  |
 | Технологии: шанс ЛЛК, % (`sap-llk-chance`) | runtime-global | 15 | 10 … 20 |
+| Метки на картах разведанных планет (`sap-map-markers`) | runtime-global | True |  |
 | Кислород: скорость смерти без воздуха (`sap-oxygen-death-speed`) | runtime-global | medium | slow, medium, fast |
 | Кислород: радиус пузыря распределителя (`sap-oxygen-distributor-radius`) | startup | 16 | 8 … 64 |
 | Кислород: включить систему (`sap-oxygen-enabled`) | runtime-global | True |  |
 | Кислород: объём баллона (`sap-oxygen-tank-size`) | runtime-global | medium | small, medium, large |
-| Набор настроек Space Age+ (`sap-preset`) | startup | custom | custom, casual, standard, hardcore |
+| Набор настроек Space Age+ (`sap-preset`) | startup | hardcore | custom, casual, standard, hardcore |
 | Solaris: лучей коронарной массы (макс.) (`sap-solaris-coronal-rays`) | startup | 3 | 1 … 5 |
 | Перезарядка Древнего узла, мин (`sap-story-recharge-minutes`) | runtime-global | 30 | 0 … 240 |
 | Экран победы после концовки (`sap-story-victory`) | runtime-global | True |  |
@@ -477,6 +478,9 @@
 | exploration.lua | `FIND_CHANCE` | 0.5 |  |
 | exploration.lua | `FIND_CHANCE_HARDCORE` | 0.25 |  |
 | exploration.lua | `LAUNCHES_NORMAL` | 10 |  |
+| map_markers.lua | `SCOUT_RADIUS` | 192 | клеток вокруг центра, которые спутник разведывает сразу |
+| map_markers.lua | `MIN_RESOURCE_TILES` | 8 | ресурс отмечается, если в участке столько его клеток |
+| map_markers.lua | `MAX_TAGS` | 300 | меток на планету у одной команды, не больше |
 | oxygen.lua | `EMERGENCY_SECONDS` | 30 | Запас экстренной системы модульной брони, секунд. |
 | oxygen.lua | `STRICT_MULTIPLIER` | 3 |  |
 | oxygen.lua | `REFILL_PER_SECOND` | 20 | Сколько секунд дыхания восполняется за секунду внутри пузыря. |

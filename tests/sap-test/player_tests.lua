@@ -58,6 +58,40 @@ function player_tests.register(steps, check, finish)
     remote.call("sap-core", "dungeon_ensure_entrance", gleba.name)
     storage.player_guaranteed = remote.call("sap-core", "dungeon_guaranteed", gleba.name)
   end
+  -- Карта разведанной планеты: ресурсы, опасности и точки интереса отмечаются сами.
+  steps[40] = function()
+    local surface = game.planets.vulcanus.surface or game.planets.vulcanus.create_surface()
+    surface.request_to_generate_chunks({ 0, 0 }, 4)
+    surface.force_generate_chunk_requests()
+    local function put(name, near, force)
+      local pos = surface.find_non_colliding_position(name, near, 40, 1)
+      return pos and surface.create_entity({ name = name, position = pos, force = force })
+    end
+    storage.map_spawner = put("biter-spawner", { 60, 60 }, "enemy")
+    storage.map_wreck = put("sap-data-wreck", { -60, 50 }, "neutral")
+    remote.call("sap-core", "test_scout", player().force.name, "vulcanus")
+  end
+  steps[245] = function()
+    local force = player().force
+    local surface = game.planets.vulcanus.surface
+    local kinds = { resource = 0, danger = 0, poi = 0 }
+    for _, t in pairs(force.find_chart_tags(surface)) do
+      local icon = t.icon or {}
+      if icon.name == "signal-alert" then kinds.danger = kinds.danger + 1
+      elseif icon.name == "sap-data-wreck" then kinds.poi = kinds.poi + 1
+      elseif icon.type == "item" or icon.type == "fluid" then kinds.resource = kinds.resource + 1 end
+    end
+    log("SAP-TEST INFO map markers on vulcanus " .. serpent.line(kinds))
+    check("player map: resources marked on a scouted planet", kinds.resource > 0, serpent.line(kinds))
+    check("player map: danger zone marked", kinds.danger > 0, serpent.line(kinds))
+    check("player map: point of interest marked", kinds.poi > 0, serpent.line(kinds))
+    local own = 0
+    for _, t in pairs(force.find_chart_tags(game.surfaces.nauvis)) do
+      if t.icon and t.icon.name == "signal-alert" then own = own + 1 end
+    end
+    check("player map: no markers on Nauvis", own == 0, own)
+  end
+
   steps[250] = function()
     local g = storage.player_guaranteed
     local tags = g and g.valid and player().force.find_chart_tags(g.surface,

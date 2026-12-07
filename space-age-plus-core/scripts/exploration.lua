@@ -22,6 +22,9 @@ local FIND_CHANCE_HARDCORE = 0.25
 local LAUNCHES_NORMAL = 10
 local LAUNCHES_HARDCORE_MIN, LAUNCHES_HARDCORE_MAX = 30, 50
 
+--- Вызывается, когда спутник 2 поколения разведал планету: (force, planet). Задаёт control.lua.
+exploration.on_scouted = nil
+
 local function hardcore()
   return sap_settings.get("sap-hardcore-satellite")
 end
@@ -140,6 +143,7 @@ local function launch_mk2(force, s)
   s.scouted[target] = true
   force.print({ "sap-exploration.mk2-scouted", planet_name(target) })
   diary.on_satellite(force, "scouted", target, s.launches)
+  if exploration.on_scouted then exploration.on_scouted(force, target) end
 end
 
 function exploration.on_rocket_launch_ordered(event)
@@ -193,6 +197,12 @@ end
 function exploration.on_research_finished(event)
   local name = event.research.name
   if name == MK1 then sync_force(event.research.force) end
+end
+
+--- Разведана ли планета командой. Планеты вне системы разведки считаются разведанными.
+function exploration.is_scouted(force, planet)
+  if not explorable()[planet] then return true end
+  return force_state(force).scouted[planet] == true
 end
 
 return exploration

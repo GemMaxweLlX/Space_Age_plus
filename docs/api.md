@@ -113,6 +113,7 @@ sap.register_story_chapter("myplanet")
 | `sap.register_dungeon(planet, def)` | Layout style, tiles, guardians and trap kind of the planet's dungeon. |
 | `sap.register_planet_core(planet, def)` | The planet's own core (`sap-ancient-core-<planet>`): while it lies in an Ancient pedestal or the Ancient nexus, the force gets `value` added to the LuaForce field `modifier`. The nexus then needs this core too. Describe the bonus in `[sap-core-bonus]` `<modifier>=...` if the field is not one of the built-in ones. |
 | `sap.register_story_chapter(planet)` | When the planet's core is taken, the diary gets the entry `story-core-<planet>`; put its text in `[sap-diary-title]` and `[sap-diary-text]`. |
+| `sap.register_map_marker(entity_name, kind)` | Once a force has scouted a planet (generation 2 satellite), every such entity it charts gets a map tag. `kind`: `"anomaly"` (ruins, anomalies), `"poi"` (hidden points of interest) or `"danger"` (danger zones). Resources, enemy nests and worms are marked without registration. |
 
 ## Runtime (`control.lua`)
 

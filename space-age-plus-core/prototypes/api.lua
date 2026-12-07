@@ -451,4 +451,16 @@ function api.register_story_chapter(planet)
   mod_data(api.STORY_CHAPTERS)[planet] = true
 end
 
+-- Карты планет ------------------------------------------------------------------------------
+
+api.MAP_MARKERS = "sap-map-markers"
+
+--- Метка на карте разведанной планеты для объекта: kind — "anomaly" (аномалии, руины),
+--- "poi" (скрытые точки интереса: обломки, тайники) или "danger" (опасные зоны).
+--- Ресурсы и гнёзда врагов отмечаются сами, их регистрировать не нужно.
+function api.register_map_marker(entity_name, kind)
+  assert(kind == "anomaly" or kind == "poi" or kind == "danger", "register_map_marker: unknown kind " .. tostring(kind))
+  mod_data(api.MAP_MARKERS)[entity_name] = kind
+end
+
 return api
