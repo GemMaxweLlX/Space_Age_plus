@@ -148,6 +148,16 @@ function player_tests.register(steps, check, finish)
     e.destroy({ raise_destroy = true })
   end
 
+  -- Дневник помнит планеты: у Вулкануса (игрок был там на шаге 330) своя запись.
+  steps[670] = function()
+    local entries = {}
+    for _, k in pairs(remote.call("sap-diary", "entries", player().force.name)) do entries[k] = true end
+    check("player diary: own entry for the visited planet", entries["visit-vulcanus"] == true)
+    check("player diary: no entry for a planet not visited", entries["visit-aquilo"] == nil)
+    check("player diary: planet entry in the background's voice",
+          remote.call("sap-diary", "text_key", "visit-vulcanus", "explorer") == "visit-vulcanus-explorer")
+  end
+
   -- Справочник в Informatron: прогресс ступеней технологий и легенда меток.
   steps[680] = function()
     local p = player()

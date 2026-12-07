@@ -1112,11 +1112,13 @@ steps[9500] = function()
   local open_zone = server_at({ 400, 400 })
   local guarded = server_at({ -400, 400 })
   local open_pos, guarded_pos = open_zone.position, guarded.position
-  echaris.create_entity({ name = "sap-force-barrier",
-    position = echaris.find_non_colliding_position("sap-force-barrier", { guarded_pos.x + 12, guarded_pos.y }, 20, 1),
-    force = "player" })
+  -- Сначала уничтожаем сервер: его место освобождается, и барьеру всегда хватит места рядом
+  -- (на случайной карте Echaris вокруг бывает тесно).
   open_zone.die("player")
   guarded.die("player")
+  echaris.create_entity({ name = "sap-force-barrier",
+    position = echaris.find_non_colliding_position("sap-force-barrier", guarded_pos, 20, 1),
+    force = "player" })
   local reclaimed = remote.call("sap-echaris", "reclaim_now")
   local back_open = echaris.count_entities_filtered({ name = "sap-control-server", position = open_pos, radius = 20 })
   local back_guarded = echaris.count_entities_filtered({ name = "sap-control-server", position = guarded_pos, radius = 20 })

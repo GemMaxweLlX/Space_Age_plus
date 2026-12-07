@@ -16,6 +16,10 @@ diary.TICK_INTERVAL = 5 * 60 * 60
 local BACKGROUNDS = { corporate = "bg-corporate", pirate = "bg-pirate", explorer = "bg-explorer", free = "bg-free" }
 local BACKGROUND_ORDER = { "corporate", "pirate", "explorer", "free" }
 local LEGACY_BACKGROUNDS = { loner = "free", history = "pirate" } -- три старых варианта
+-- Первое посещение каждой планеты — своя запись (в голосе происхождения).
+local PLANET_VISITS = {}
+for _, planet in pairs({ "vulcanus", "fulgora", "gleba", "aquilo", "solaris", "echaris", "aquara", "nivar" }) do PLANET_VISITS[planet] = "visit-" .. planet end
+
 local VOICED = {
   ["first-visit"] = true, ["first-platform"] = true, ["first-rocket"] = true, ["first-delivery"] = true,
   ["sat-first"] = true, ["scout-solaris"] = true, ["scout-echaris"] = true, ["scout-aquara"] = true,
@@ -25,6 +29,8 @@ local VOICED = {
   ["story-nexus"] = true, ["story-stay"] = true, ["story-return"] = true, ["story-ending-restore"] = true,
   ["story-ending-inherit"] = true, ["story-ending-seal"] = true, ["story-ending-unity"] = true,
   ["journal-own"] = true, ["away-from-home"] = true, ["auto-decipherer"] = true,
+  ["visit-vulcanus"] = true, ["visit-fulgora"] = true, ["visit-gleba"] = true, ["visit-aquilo"] = true,
+  ["visit-solaris"] = true, ["visit-echaris"] = true, ["visit-aquara"] = true, ["visit-nivar"] = true,
 }
 local COMPANIES = { "Ironveil Industries", "Kessel Corp", "Aether Dynamics", "Redstone Collective", "Novum Frontier",
                     "Cascade Systems" }
@@ -284,6 +290,8 @@ function diary.on_player_changed_surface(event)
     diary.add(player.force, "first-platform")
   elseif surface.planet and surface.name ~= "nauvis" and surface.name ~= "nivar-caves" then
     diary.add(player.force, "first-visit")
+    local visit = PLANET_VISITS[surface.planet.name]
+    if visit then diary.add(player.force, visit) end
   end
   if surface.name == "nauvis" then player_state(player).last_nauvis = game.tick end
 end
