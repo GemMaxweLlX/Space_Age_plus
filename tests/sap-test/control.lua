@@ -1729,6 +1729,67 @@ steps[11850] = function()
   check("cores: no active bonus", next(remote.call("sap-core", "cores_applied", "player")) == nil)
 end
 
+-- Стабилизатор древней энергии: отдельная команда, ядро Наувиса (+100 здоровья).
+-- Без питания — как пьедестал (×1), с питанием — бонус ×2, без питания снова ×1, снят — 0.
+steps[11860] = function()
+  local force = game.create_force("sap-stab-test")
+  local nauvis = game.surfaces.nauvis
+  check("stabilizer: prototypes", prototypes.entity["sap-ancient-stabilizer"] ~= nil
+        and prototypes.entity["sap-ancient-stabilizer-power"] ~= nil and prototypes.recipe["sap-ancient-stabilizer"] ~= nil)
+  local uses = {}
+  for _, ing in pairs(prototypes.recipe["sap-ancient-stabilizer"].ingredients) do uses[ing.name] = true end
+  check("stabilizer: recipe uses relics and a pedestal", uses["sap-ancient-relic"] and uses["sap-ancient-pedestal"])
+  check("stabilizer: technology needs the pedestal",
+        prototypes.technology["sap-ancient-stabilizer"].prerequisites["sap-ancient-pedestal"] ~= nil)
+  check("stabilizer: technology visible without a data card", force.technologies["sap-ancient-stabilizer"].enabled)
+  local pos = nauvis.find_non_colliding_position("substation", { -300, 300 }, 100, 8)
+  local stabilizer = nauvis.create_entity({ name = "sap-ancient-stabilizer", position = pos, force = force, raise_built = true })
+  check("stabilizer: built with its power", stabilizer ~= nil and nauvis.count_entities_filtered({
+    name = "sap-ancient-stabilizer-power", position = pos, radius = 1 }) == 1)
+  check("stabilizer: holds one core", stabilizer.get_inventory(defines.inventory.chest).insert({
+    name = remote.call("sap-core", "cores_item", "nauvis"), count = 2 }) == 1)
+  local level = remote.call("sap-core", "test_stabilizer_step", stabilizer)
+  check("stabilizer: works as a pedestal without power", level == 1, level)
+  storage.stab = { force = force, entity = stabilizer, pos = pos, health = force.character_health_bonus }
+end
+
+steps[11940] = function()
+  local st = storage.stab
+  check("stabilizer: unpowered core gives the normal bonus",
+        math.abs(st.force.character_health_bonus - st.health - 100) < 0.01
+        and remote.call("sap-core", "cores_levels", st.force.name).nauvis == 1, st.force.character_health_bonus)
+  local nauvis = game.surfaces.nauvis
+  st.source = nauvis.create_entity({ name = "electric-energy-interface", position = { st.pos.x + 4, st.pos.y },
+                                     force = st.force })
+  nauvis.create_entity({ name = "substation", position = { st.pos.x, st.pos.y + 3 }, force = st.force })
+end
+
+steps[12100] = function()
+  local st = storage.stab
+  check("stabilizer: powered core doubles the bonus",
+        math.abs(st.force.character_health_bonus - st.health - 200) < 0.01
+        and remote.call("sap-core", "cores_levels", st.force.name).nauvis == 2, st.force.character_health_bonus)
+  check("stabilizer: diary entry", has_entry("sap-stab-test", "ancient-stabilizer"))
+  check("stabilizer: other forces unaffected", remote.call("sap-core", "cores_levels", "player").nauvis ~= 2)
+  st.source.destroy()
+end
+
+steps[12400] = function()
+  local st = storage.stab
+  check("stabilizer: without power the bonus is normal again",
+        math.abs(st.force.character_health_bonus - st.health - 100) < 0.01
+        and remote.call("sap-core", "cores_levels", st.force.name).nauvis == 1, st.force.character_health_bonus)
+  st.entity.destroy({ raise_destroy = true })
+  check("stabilizer: power removed with it", game.surfaces.nauvis.count_entities_filtered({
+    name = "sap-ancient-stabilizer-power", position = st.pos, radius = 1 }) == 0)
+end
+
+steps[12500] = function()
+  local st = storage.stab
+  check("stabilizer: bonus removed with the stabilizer", math.abs(st.force.character_health_bonus - st.health) < 0.01,
+        st.force.character_health_bonus)
+end
+
 --- Узел команды со всеми ядрами планет.
 local function complete_nexus(force, near)
   local nauvis = game.surfaces.nauvis

@@ -6,6 +6,7 @@ Date: 2026-11-09
     - Compatibility: technologies another mod disabled or hid in the data stage are no longer put into the hidden tree (data cards could unlock them); a technology is hidden only once, so one enabled later by another mod's script stays enabled after a mod update.
     - Compatibility: planet science packs are added only to labs that accept space science packs, not to special labs of other mods; api.planet_packs_in_lab(lab, accept) overrides this.
   Major Features:
+    - Ancient energy stabilizer (technology after the Ancient pedestal; built from a pedestal, ancient relics, accumulators and processing units): holds one planet core. Unpowered it works like a pedestal; with 3 MW of power it doubles that planet's bonus. Identical cores do not stack, the best one counts. A glowing core above it shows that it is stabilized; a diary entry on the first stabilized core.
     - Oxygen system: collector, generator, distributor, armor tanks, emergency system.
     - Planet exploration: telescope, generation 1 and 2 satellites.
     - Hidden technology tree (on by default): data cards, decipherer, logic lab complex, data wrecks.

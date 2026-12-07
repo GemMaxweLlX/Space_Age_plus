@@ -97,7 +97,8 @@ end)
 -- Постройка: телескоп, бонусы качества, дневник (все постройки игрока).
 -- Постройки на космических платформах и копии (on_entity_cloned) тоже считаются: без этого
 -- машины, построенные на платформе, не получали бонус качества.
-local CLONE_HELPERS = { ["sap-tech-bonus-beacon"] = true, [techtree.AUTO_POWER] = true }
+local CLONE_HELPERS = { ["sap-tech-bonus-beacon"] = true, [techtree.AUTO_POWER] = true,
+                        [cores.STABILIZER_POWER_ENTITY] = true }
 local function on_built(event, entity, cloned)
   if entity.name == "sap-telescope" then exploration.on_built(event) end
   quality_bonus.on_built(event)
@@ -126,11 +127,13 @@ for _, e in pairs({ defines.events.on_player_mined_entity, defines.events.on_rob
   script.on_event(e, function(event)
     quality_bonus.on_removed(event)
     techtree.on_removed(event)
+    cores.on_removed(event)
   end)
 end
 script.on_event(defines.events.on_entity_died, function(event)
   quality_bonus.on_removed(event)
   techtree.on_removed(event)
+  cores.on_removed(event)
   diary.on_entity_died(event)
   dungeon.on_entity_died(event)
 end)
@@ -271,6 +274,8 @@ remote.add_interface("sap-core", {
     return false
   end,
   cores_applied = function(force_name) return cores.applied(game.forces[force_name]) end,
+  cores_levels = function(force_name) return cores.levels(game.forces[force_name]) end,
+  test_stabilizer_step = function(entity) return cores.stabilizer_step(entity) end,
   cores_item = function(planet) return cores.item_of(planet) end,
   story_choose = function(force_name, ending) return story.choose(game.forces[force_name], ending) end,
   story_ending = function(force_name) return story.ending_of(game.forces[force_name]) end,
@@ -334,5 +339,5 @@ script.on_nth_tick(dungeon.TRAP_INTERVAL + 1, dungeon.on_trap_tick)
 -- Сюжет: перезарядка Древнего узла после «остаться».
 script.on_nth_tick(3600 + 11, story.on_tick)
 
--- Ядра планет: бонусы, пока ядро в пьедестале или узле.
+-- Ядра планет: бонусы, пока ядро в пьедестале, стабилизаторе или узле.
 script.on_nth_tick(cores.TICK_INTERVAL + 5, cores.on_tick)
