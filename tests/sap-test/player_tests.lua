@@ -234,6 +234,14 @@ function player_tests.register(steps, check, finish)
     for _, pl in pairs(bio.planets) do if pl.planet == "vulcanus" then vulcanus = pl end end
     check("player biography: remembers the planet and who landed first", vulcanus ~= nil and vulcanus.player == p.name,
           serpent.line(bio.planets))
+    -- Статические страницы справочника.
+    for _, page in pairs({ "sap-page-diary", "sap-page-technologies", "sap-page-ancients", "sap-page-maps",
+                           "sap-page-events", "sap-page-messages" }) do
+      remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = page })
+      local text = p.gui.screen["informatron"] and find(p.gui.screen["informatron"], function(e)
+        return e.type == "label" and type(e.caption) == "table" and e.caption[1] == "sap-guide.text_" .. page end)
+      check("player guide: page " .. page, text ~= nil)
+    end
     -- Текущие цели: список с отметками, первая невыполненная — «дальше».
     local goals = remote.call("sap-guide", "goals", p.force.name)
     local keys = {}

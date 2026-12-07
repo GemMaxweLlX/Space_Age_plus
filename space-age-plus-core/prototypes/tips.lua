@@ -19,7 +19,3 @@ sap.tip("sap-exploration", "e", "[item=sap-satellite-mk1]", { type = "research",
 sap.tip("sap-quality-tech", "f", "[item=sap-data-card-production]", { type = "research", technology = "sap-decipherer" })
 sap.tip("sap-capture", "g", "[item=capture-robot-rocket]", { type = "research", technology = "captivity" })
 sap.tip("sap-diary", "h", "[virtual-signal=signal-info]", nil)
-sap.tip("sap-ancients", "i", "[item=sap-ancient-fragment]", { type = "research", technology = "sap-artifact-analyzer" })
-sap.tip("sap-map", "j", "[item=sap-planetary-scanner]", { type = "research", technology = "sap-satellite-mk2" })
-sap.tip("sap-events", "k", "[virtual-signal=signal-info]", nil)
-sap.tip("sap-notifications", "l", "[virtual-signal=signal-info]", nil)

@@ -17,6 +17,11 @@ local guide = {}
 local PAGE_MAIN, PAGE_QUALITY, PAGE_LEGEND = "sap-guide", "sap-tech-quality", "sap-map-legend"
 local PAGE_BIO = "sap-biography"
 local PAGE_GOALS = "sap-goals"
+-- Статические страницы справочника: текст — [sap-guide] text_<страница>.
+local STATIC_PAGES = { "sap-page-diary", "sap-page-technologies", "sap-page-ancients", "sap-page-maps", "sap-page-events",
+                       "sap-page-messages" }
+local IS_STATIC = {}
+for _, page in pairs(STATIC_PAGES) do IS_STATIC[page] = true end
 local TIERS = { "normal", "uncommon", "rare", "epic", "legendary" }
 local WIDTH = 840
 
@@ -265,7 +270,9 @@ local function goals_page(player, element)
 end
 
 function guide.informatron_menu()
-  return { [PAGE_GOALS] = 1, [PAGE_QUALITY] = 1, [PAGE_LEGEND] = 1, [PAGE_BIO] = 1 }
+  local menu = { [PAGE_GOALS] = 1, [PAGE_QUALITY] = 1, [PAGE_LEGEND] = 1, [PAGE_BIO] = 1 }
+  for _, page in pairs(STATIC_PAGES) do menu[page] = 1 end
+  return menu
 end
 
 function guide.informatron_page_content(data)
@@ -282,6 +289,8 @@ function guide.informatron_page_content(data)
     biography_page(player, element)
   elseif data.page_name == PAGE_GOALS then
     goals_page(player, element)
+  elseif IS_STATIC[data.page_name] then
+    paragraph(element, { "sap-guide.text_" .. data.page_name })
   end
 end
 
