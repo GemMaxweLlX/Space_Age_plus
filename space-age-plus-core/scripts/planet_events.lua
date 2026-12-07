@@ -5,6 +5,8 @@
 -- карте, о нём сообщают ссылкой, через 30 минут оно исчезает. У некоторых событий есть опасность
 -- (например, солнечная вспышка): сначала предупреждение, потом недолгий урон тем, кто вне
 -- транспорта. События не трогают постройки — фабрика работает как прежде.
+-- Событие с эффектом (def.effect) не создаёт места: оно на время меняет обстановку на всей
+-- поверхности через remote-функцию мода планеты (затишье бури, прохлада) и сообщает о конце.
 
 local diary = require("scripts.diary")
 local notify = require("scripts.notify")
@@ -30,6 +32,7 @@ end
 
 local function state()
   storage.planet_events = storage.planet_events or { next = {}, sites = {}, hazards = {} }
+  storage.planet_events.effects = storage.planet_events.effects or {}
   return storage.planet_events
 end
 
@@ -72,12 +75,47 @@ local function gps(surface, p)
   return string.format("[gps=%d,%d,%s]", math.floor(p.x), math.floor(p.y), surface.name)
 end
 
---- Запускает событие сейчас. Возвращает место события или nil (нет базы на поверхности).
+--- Событие с эффектом на всю поверхность: вызвать функцию мода планеты, сообщить всем
+--- командам с базой там, запомнить, когда сообщить о конце.
+local function start_effect(name, def, surface)
+  local forces = forces_with_base(surface)
+  if #forces == 0 then return nil end
+  local effect = def.effect
+  local ticks = (effect.seconds or 300) * 60
+  local interface = remote.interfaces[effect.interface]
+  if not (interface and interface[effect.call]) then return nil end
+  remote.call(effect.interface, effect.call, ticks)
+  local indices = {}
+  for _, force in pairs(forces) do
+    indices[#indices + 1] = force.index
+    notify.force(force, { "sap-events." .. name .. "-start", math.floor(ticks / 3600) }, notify.IMPORTANT)
+    diary.add(force, "event-" .. name)
+  end
+  table.insert(state().effects, { name = name, until_tick = game.tick + ticks, forces = indices })
+  return { name = name, surface = surface.name, effect = true }
+end
+
+local function update_effects(s)
+  for i = #s.effects, 1, -1 do
+    local e = s.effects[i]
+    if game.tick >= e.until_tick then
+      for _, index in pairs(e.forces) do
+        local force = game.forces[index]
+        if force and force.valid then notify.force(force, { "sap-events." .. e.name .. "-end" }, notify.IMPORTANT) end
+      end
+      table.remove(s.effects, i)
+    end
+  end
+end
+
+--- Запускает событие сейчас. Возвращает место события (или описание эффекта) либо nil
+--- (нет базы на поверхности).
 function planet_events.start(name)
   local def = registry()[name]
   if not def then return nil end
   local surface = surface_of(def)
   if not surface then return nil end
+  if def.effect then return start_effect(name, def, surface) end
   local force, anchor = base_on(surface)
   if not force then return nil end
   -- Несколько попыток: на случайной карте рядом бывает вода, скалы или чужая руда.
@@ -196,6 +234,7 @@ end
 function planet_events.on_tick()
   local s = state()
   update_sites(s)
+  update_effects(s)
   if not enabled() then return end
   for name, def in pairs(registry()) do
     if not s.next[name] then
@@ -209,6 +248,11 @@ function planet_events.on_tick()
       schedule(name, def)
     end
   end
+end
+
+--- Для тестов: действующие эффекты событий.
+function planet_events.effects()
+  return state().effects
 end
 
 --- Для тестов: активные места событий.

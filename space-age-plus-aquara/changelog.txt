@@ -2,6 +2,7 @@
 Version: 0.1.0
 Date: 2026-11-09
   Major Features:
+    - Calm window event: for 5 minutes the storm dies down and tornadoes dissipate (weak storm with the permanent storm hardcore setting).
     - Aquara, moon of Gleba: Gleba biosphere flooded into islands (about two thirds water).
     - Green, deep and bioluminescent algae from the water tower; sea salt preservation.
     - Storms with tornadoes; storm shield and storm anchor.

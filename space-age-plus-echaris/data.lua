@@ -22,6 +22,12 @@ sap.register_planet_event("echaris-signal", {
   guards = { "sap-sentinel", 3 },
 })
 
+-- Событие: магнитное затишье — 5 минут буря не замедляет машины и не бьёт дронов.
+sap.register_planet_event("echaris-lull", {
+  planet = "echaris", interval = { 60, 120 },
+  effect = { interface = "sap-echaris", call = "event_lull", seconds = 300 },
+})
+
 -- Хардкор «Без доставки с платформы».
 sap.register_no_delivery("echaris", "sap-hardcore-echaris-no-delivery")
 

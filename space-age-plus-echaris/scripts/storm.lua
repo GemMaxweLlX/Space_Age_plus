@@ -36,6 +36,15 @@ local function state()
   return storage.storm
 end
 
+local function lulled(s)
+  return s.lull_until ~= nil and game.tick < s.lull_until
+end
+
+--- Уровень, который действует сейчас: 0 во время затишья.
+local function effective_level(s)
+  return lulled(s) and 0 or s.level
+end
+
 local function get_surface()
   local surface = game.get_surface(SURFACE)
   return surface and surface.valid and surface or nil
@@ -85,9 +94,15 @@ end
 
 -- Модули стабилизаторов -------------------------------------------------------
 
+-- Уровень 0 — затишье (событие «Магнитное затишье»): буря не замедляет машины, стабилизаторам
+-- нечего компенсировать, поэтому модуль вынимается, чтобы не ускорять машины сверх нормы.
 local function refresh_stabilizer(entity, level)
   local inventory = entity.get_module_inventory()
   if not inventory then return end
+  if level == 0 then
+    if not inventory.is_empty() then inventory.clear() end
+    return
+  end
   local wanted = "sap-storm-compensation-" .. level
   if inventory.get_item_count(wanted) == 1 and #inventory.get_contents() == 1 then return end
   inventory.clear()
@@ -104,7 +119,7 @@ function storm.on_stabilizer_built(event)
   local entity = event.entity
   if entity and entity.valid and entity.surface.name == SURFACE then
     stabilizers:add(entity)
-    refresh_stabilizer(entity, state().level)
+    refresh_stabilizer(entity, effective_level(state()))
   elseif entity and entity.valid then
     -- Вне Echaris стабилизатор не нужен и не должен ускорять машины.
     local inventory = entity.get_module_inventory()
@@ -115,13 +130,18 @@ end
 -- Уровень бури ----------------------------------------------------------------
 
 local function apply_level(surface, level)
-  surface.global_effect = { speed = -PENALTY[level] }
+  surface.global_effect = level > 0 and { speed = -PENALTY[level] } or nil
   refresh_all_stabilizers(surface, level)
 end
 
 local function update_level(surface)
   local s = state()
-  if game.tick < s.next_change then return end
+  if s.lull_until and not lulled(s) then
+    -- Затишье кончилось: буря возвращается с прежней силой.
+    s.lull_until = nil
+    apply_level(surface, s.level)
+  end
+  if lulled(s) or game.tick < s.next_change then return end
   s.level = math.random(1, #PENALTY)
   s.next_change = game.tick + math.random(LEVEL_MIN_TICKS, LEVEL_MAX_TICKS)
   apply_level(surface, s.level)
@@ -162,26 +182,42 @@ function storm.on_tick()
   local radius = zone_radius()
   if s.phase == 0 or not s.robots then
     update_level(surface)
-    refresh_all_stabilizers(surface, s.level) -- вдруг модуль вынули вручную
+    refresh_all_stabilizers(surface, effective_level(s)) -- вдруг модуль вынули вручную
     s.zones = build_zones(surface, radius)
     s.robots = surface.find_entities_filtered({ type = { "construction-robot", "logistic-robot" } })
     s.roboports = roboport_registry:list(surface)
   end
+  if lulled(s) then return end
   hit_robots(s.robots, s.zones, radius, s.phase)
   drain_roboports(s.roboports, s.zones, radius, s.phase)
+end
+
+--- Событие «Магнитное затишье»: ticks тиков буря не замедляет машины и не бьёт дронов.
+--- Потом возвращается прежний уровень; смена уровня откладывается до конца затишья.
+function storm.lull(ticks)
+  local s = state()
+  s.lull_until = math.max(s.lull_until or 0, game.tick + ticks)
+  s.next_change = math.max(s.next_change, s.lull_until)
+  local surface = get_surface()
+  if surface then apply_level(surface, 0) end
+end
+
+--- Для тестов: уровень бури, действующий сейчас (0 — затишье).
+function storm.current_level()
+  return effective_level(state())
 end
 
 function storm.on_surface_created(event)
   local surface = game.get_surface(event.surface_index)
   if surface and surface.name == SURFACE then
-    apply_level(surface, state().level)
+    apply_level(surface, effective_level(state()))
   end
 end
 
 function storm.on_init()
   state()
   local surface = get_surface()
-  if surface then apply_level(surface, state().level) end
+  if surface then apply_level(surface, effective_level(state())) end
 end
 
 function storm.on_configuration_changed()

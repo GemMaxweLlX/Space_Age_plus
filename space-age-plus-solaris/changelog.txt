@@ -2,6 +2,7 @@
 Version: 0.1.0
 Date: 2026-11-09
   Major Features:
+    - Prominence shadow event: for 5 minutes machines on Solaris cool down instead of heating up.
     - Solaris planet near the Sun: lava terrain without demolishers, 80% daylight, no pollution.
     - Magmatic ore and heat-resistant crystals; heat-resistant alloy and thermite.
     - Coronal mass ejections (1-5 rays), protective umbrella and ray catcher.

@@ -149,6 +149,24 @@ function storm.spawn_at(position, target, strength)
   s.tornadoes[#s.tornadoes + 1] = { position = position, target = target, strength = strength or 1, life = LIFETIME }
 end
 
+--- Событие «Окно штиля»: на ticks тиков буря стихает, торнадо рассеиваются. В хардкоре
+--- «постоянная буря» штиля не бывает — тогда буря только слабеет до первого уровня.
+function storm.calm(ticks)
+  local s = state()
+  s.level = permanent() and 1 or 0
+  s.next_change = math.max(s.next_change, game.tick + ticks)
+  s.forecasted = false
+  s.tornadoes = {}
+  local surface = game.get_surface(SURFACE)
+  if surface then apply_level(surface, s.level) end
+end
+
+--- Для тестов: сила бури и число торнадо.
+function storm.status()
+  local s = state()
+  return { level = s.level, tornadoes = #s.tornadoes }
+end
+
 function storm.on_init()
   state()
 end

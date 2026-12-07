@@ -301,7 +301,14 @@ remote.add_interface("sap-core", {
   end,
   test_planet_event = function(name)
     local site = planet_events.start(name)
-    return site and { position = site.position, surface = site.surface, cache = site.cache } or nil
+    return site and { position = site.position, surface = site.surface, cache = site.cache, effect = site.effect } or nil
+  end,
+  test_planet_event_effects = function() return #planet_events.effects() end,
+  --- Для тестов: завершить все эффекты событий сейчас (сообщения о конце уйдут на ближайшей проверке).
+  test_planet_event_expire = function()
+    for _, e in pairs(planet_events.effects()) do e.until_tick = game.tick end
+    planet_events.on_tick()
+    return #planet_events.effects()
   end,
   test_planet_event_hazards = function() return #storage.planet_events.hazards end,
   test_scan = function(entity)

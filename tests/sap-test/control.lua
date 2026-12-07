@@ -507,6 +507,9 @@ end
 steps[185] = function()
   if not techtree_on() then return end
   local surface = game.surfaces.nauvis
+  -- Место для машин должно быть сгенерировано, иначе поиска свободного места может не найтись.
+  surface.request_to_generate_chunks({ 250, 200 }, 3)
+  surface.force_generate_chunk_requests()
   local function machine(near, quality)
     local pos = surface.find_non_colliding_position("assembling-machine-2", near, 40, 4)
     local e = surface.create_entity({ name = "assembling-machine-2", position = pos, force = "player", quality = quality,
@@ -1524,28 +1527,76 @@ steps[9860] = function()
 end
 
 -- События на планетах: место события у базы, тайник или залежь, запись в дневнике.
+local EVENT_DEPOSITS = { ["nivar-collapse"] = "sap-nivalite" }
+local EVENT_GUARDS = { ["echaris-signal"] = "sap-sentinel" }
+local function event_base(surface)
+  if surface.count_entities_filtered({ name = "assembling-machine-1", force = "player", limit = 1 }) > 0 then return end
+  local pos = surface.find_non_colliding_position("assembling-machine-1", { 0, 0 }, 60, 1)
+  surface.create_entity({ name = "assembling-machine-1", position = pos, force = "player" })
+end
+
 steps[9870] = function()
   local cases = { { "solaris-flare", "solaris" }, { "echaris-signal", "echaris" }, { "aquara-bloom", "aquara" },
                   { "nivar-collapse", "nivar-caves" } }
   for _, c in pairs(cases) do
     local surface = game.get_surface(c[2])
     if surface then
-      local pos = surface.find_non_colliding_position("assembling-machine-1", { 0, 0 }, 60, 1)
-      surface.create_entity({ name = "assembling-machine-1", position = pos, force = "player" })
+      event_base(surface)
       local site = remote.call("sap-core", "test_planet_event", c[1])
       check("planet event " .. c[1] .. ": site near the base", site ~= nil, c[2])
-      if site and c[1] == "nivar-collapse" then
-        local ore = surface.count_entities_filtered({ name = "sap-nivalite", position = site.position, radius = 6 })
-        check("planet event nivar-collapse: new deposit", ore > 0, ore)
-      elseif site then
+      if site and EVENT_DEPOSITS[c[1]] then
+        local ore = surface.count_entities_filtered({ name = EVENT_DEPOSITS[c[1]], position = site.position, radius = 6 })
+        check("planet event " .. c[1] .. ": new deposit", ore > 0, ore)
+      end
+      if site and c[1] ~= "nivar-collapse" then
         check("planet event " .. c[1] .. ": cache with loot", site.cache ~= nil and site.cache.valid
               and not site.cache.get_inventory(defines.inventory.chest).is_empty())
+      end
+      if site and EVENT_GUARDS[c[1]] then
+        local guards = surface.count_entities_filtered({ name = EVENT_GUARDS[c[1]], position = site.position, radius = 20 })
+        check("planet event " .. c[1] .. ": guards", guards > 0, guards)
       end
       check("planet event " .. c[1] .. ": diary entry", has_entry_early("player", "event-" .. c[1]),
             serpent.line(remote.call("sap-diary", "entries", "player")))
     end
   end
   check("planet event solaris-flare: heat hazard", remote.call("sap-core", "test_planet_event_hazards") >= 1)
+end
+
+-- События с эффектом на всю планету: передышка от главной угрозы, потом сообщение о конце.
+steps[9871] = function()
+  local function run(name, surface_name)
+    local surface = game.get_surface(surface_name)
+    if not surface then return false end
+    event_base(surface)
+    local result = remote.call("sap-core", "test_planet_event", name)
+    check("planet event " .. name .. ": effect started", result ~= nil and result.effect == true, surface_name)
+    check("planet event " .. name .. ": diary entry", has_entry_early("player", "event-" .. name))
+    return result ~= nil
+  end
+  if run("solaris-shade", "solaris") then
+    check("planet event solaris-shade: machines cool down", remote.call("sap-solaris", "is_shaded"))
+  end
+  if run("echaris-lull", "echaris") then
+    remote.call("sap-echaris", "storm_tick")
+    check("planet event echaris-lull: storm is quiet", remote.call("sap-echaris", "storm_level") == 0
+          and game.surfaces.echaris.global_effect == nil, remote.call("sap-echaris", "storm_level"))
+  end
+  if game.get_surface("aquara") then
+    remote.call("sap-aquara", "spawn_tornado", { x = 50, y = 50 }, { x = 0, y = 0 }, 2)
+  end
+  if run("aquara-calm", "aquara") then
+    local status = remote.call("sap-aquara", "storm_status")
+    check("planet event aquara-calm: storm weakens, tornadoes gone", status.level <= 1 and status.tornadoes == 0,
+          serpent.line(status))
+  end
+  if game.get_surface("nivar") then remote.call("sap-nivar", "set_cryostorm", true) end
+  if run("nivar-warm-front", "nivar") then
+    check("planet event nivar-warm-front: cryostorm ends", not remote.call("sap-nivar", "is_cryostorm"))
+    check("planet event nivar-warm-front: next storm delayed",
+          remote.call("sap-nivar", "cryostorm_next_change") >= game.tick + 10 * 3600)
+  end
+  check("planet events: effects expire", remote.call("sap-core", "test_planet_event_expire") == 0)
 end
 
 steps[9850] = function()
