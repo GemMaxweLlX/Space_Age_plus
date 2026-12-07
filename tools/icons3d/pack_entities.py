@@ -72,9 +72,10 @@ def sheet(frames, out_path):
 
 
 def lua_layer(mod, rel, info):
-    return (f'{{ filename = "__{mod}__/{rel}", width = {info["width"]}, height = {info["height"]}, '
-            f'count = {info["count"]}, line_length = {info["line_length"]}, '
-            f'shift = {{ {info["shift"][0]:.4f}, {info["shift"][1]:.4f} }}, scale = 0.5 }}')
+    return (f'{{\n    filename = "__{mod}__/{rel}",\n'
+            f'    width = {info["width"]}, height = {info["height"]}, '
+            f'count = {info["count"]}, line_length = {info["line_length"]},\n'
+            f'    shift = {{ {info["shift"][0]:.4f}, {info["shift"][1]:.4f} }}, scale = 0.5,\n  }}')
 
 
 def preview(name, main, shadow):
