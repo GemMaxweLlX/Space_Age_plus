@@ -2,7 +2,7 @@
 
 Space Age+ expands Factorio: Space Age with new planets and moons, an oxygen system, a hidden
 technology tree unlocked through data cards, planet exploration with satellites, space debris and
-an engineer's diary. It is split into separate mods: the core plus one mod per planet, so each
+a personal diary. It is split into separate mods: the core plus one mod per planet, so each
 can be installed on its own (planets need the core).
 
 Requires Factorio 2.1 with the Space Age expansion. *Русская версия: [README.md](README.md).*

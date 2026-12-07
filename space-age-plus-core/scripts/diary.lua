@@ -1,7 +1,7 @@
--- Дневник инженера (docs: Дневник).
+-- Личный дневник героя (docs: Дневник).
 --
 -- Дневник — страница мода Informatron (зависимость ядра); клавиша J открывает её.
--- При первом открытии — выбор предыстории (только тон дневника).
+-- При первом открытии — выбор происхождения (голос дневника и своя линия).
 -- Записи общие для команды: каждая появляется один раз, когда случается её событие.
 -- Тексты — locale [sap-diary-title] / [sap-diary-text], ключи — как в docs/design/05-diary.md.
 -- Модули планет добавляют записи через remote.call("sap-diary", "add", force_name, key).
@@ -196,7 +196,7 @@ local function add_entry(list, key, params, tick, width, background)
   text.style.maximal_width = width
 end
 
---- Заполняет контейнер: выбор предыстории или записи (новые сверху).
+--- Заполняет контейнер: выбор происхождения или записи (новые сверху).
 local function fill(player, container, width)
   container.clear()
   local ps = player_state(player)
