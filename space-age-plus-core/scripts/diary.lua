@@ -31,6 +31,16 @@ local VOICED = {
   ["journal-own"] = true, ["away-from-home"] = true, ["auto-decipherer"] = true,
   ["visit-vulcanus"] = true, ["visit-fulgora"] = true, ["visit-gleba"] = true, ["visit-aquilo"] = true,
   ["visit-solaris"] = true, ["visit-echaris"] = true, ["visit-aquara"] = true, ["visit-nivar"] = true,
+  ["origin-1"] = true, ["origin-2"] = true, ["origin-3"] = true, ["origin-4"] = true,
+}
+
+-- Своя линия происхождения: 4 записи на вехах сюжета (после записи-повода).
+-- Корпорат — письма компании, Пират — следы старой команды, Исследователь — гипотезы,
+-- Свободный человек — почему улетел.
+local ORIGIN_AFTER = {
+  ["first-visit"] = "origin-1", ["ancient-1"] = "origin-2", ["story-nexus"] = "origin-3",
+  ["story-ending-restore"] = "origin-4", ["story-ending-inherit"] = "origin-4", ["story-ending-seal"] = "origin-4",
+  ["story-ending-unity"] = "origin-4", ["story-return"] = "origin-4",
 }
 local COMPANIES = { "Ironveil Industries", "Kessel Corp", "Aether Dynamics", "Redstone Collective", "Novum Frontier",
                     "Cascade Systems" }
@@ -96,6 +106,7 @@ function diary.add(force, key, params)
     -- Открытую страницу Informatron обновит сам (informatron_page_content_update).
     player.print({ "sap-diary.new-entry", { "sap-diary-title." .. key } }, { color = { r = 0.8, g = 0.7, b = 1 } })
   end
+  if ORIGIN_AFTER[key] then diary.add(force, ORIGIN_AFTER[key]) end
 end
 
 -- Окно ----------------------------------------------------------------------------

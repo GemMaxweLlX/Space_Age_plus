@@ -1705,6 +1705,11 @@ steps[11900] = function()
 end
 
 steps[12000] = function()
+  -- Своя линия происхождения: записи на вехах (запись древних, узел, концовка).
+  check("origin: entries follow the story milestones", has_entry("player", "origin-2") and has_entry("player", "origin-3")
+        and has_entry("player", "origin-4"))
+  check("origin: own text per background", remote.call("sap-diary", "text_key", "origin-3", "pirate") == "origin-3-pirate"
+        and remote.call("sap-diary", "text_key", "origin-3", "free") == "origin-3")
   check("cores: nexus cores give their bonuses", remote.call("sap-core", "cores_applied", "player").nauvis == true)
   check("story: seal collapses the dungeons", game.get_surface("sap-dungeon-nauvis") == nil
         and game.get_surface("sap-dungeon-echaris") == nil)
