@@ -7,6 +7,7 @@
 -- тайники с инопланетными картами (качество растёт с глубиной) и древнее ядро в последнем зале.
 
 local diary = require("scripts.diary")
+local chat = require("scripts.notify")
 local sap_settings = require("sap_settings")
 local cores = require("scripts.cores")
 local ancients = require("scripts.ancients")
@@ -566,8 +567,8 @@ function dungeon.ensure_entrance(surface)
     local p = entrance.position
     for _, force in pairs(player_forces()) do
       force.chart(surface, { { p.x - 16, p.y - 16 }, { p.x + 16, p.y + 16 } })
-      force.print({ "sap-dungeon.entrance-found", { "space-location-name." .. surface.planet.name },
-                    string.format("[gps=%d,%d,%s]", math.floor(p.x), math.floor(p.y), surface.name) })
+      chat.force(force, { "sap-dungeon.entrance-found", { "space-location-name." .. surface.planet.name },
+                    string.format("[gps=%d,%d,%s]", math.floor(p.x), math.floor(p.y), surface.name) }, chat.IMPORTANT)
     end
   end
 end

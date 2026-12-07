@@ -6,6 +6,8 @@
 -- того, как команда разведывает карту (радары, игроки). Каждый участок карты разбирается один
 -- раз; похожие метки рядом не дублируются. Наувис — дом, там меток нет.
 
+local notify = require("scripts.notify")
+
 local map_markers = {}
 
 --- Разведана ли планета командой (задаёт control.lua: exploration.is_scouted).
@@ -181,7 +183,7 @@ function map_markers.scan(record)
   record.last = game.tick
   surface.request_to_generate_chunks(p, math.ceil(record.radius / 32))
   record.found = found
-  force.print({ "sap-map.scan-done", "[gps=" .. math.floor(p.x) .. "," .. math.floor(p.y) .. "," .. surface.name .. "]",
+  notify.force(force, { "sap-map.scan-done", "[gps=" .. math.floor(p.x) .. "," .. math.floor(p.y) .. "," .. surface.name .. "]",
                 found, r })
   return found
 end

@@ -6,6 +6,8 @@
 -- Тексты — locale [sap-diary-title] / [sap-diary-text], ключи — как в docs/design/05-diary.md.
 -- Модули планет добавляют записи через remote.call("sap-diary", "add", force_name, key).
 
+local notify = require("scripts.notify")
+
 local diary = {}
 
 diary.TICK_INTERVAL = 5 * 60 * 60
@@ -125,6 +127,24 @@ function diary.text_key(key, background)
   return key
 end
 
+local IMPORTANT_ENTRIES = { "story-", "ancient-", "origin-", "event-", "visit-", "dungeon-archive" }
+local BURST_TICKS = 120
+local DIARY_COLOR = { r = 0.8, g = 0.7, b = 1 }
+
+--- Итог пачки записей: «и ещё N записей» (вызывается периодически из control.lua).
+function diary.on_burst_tick()
+  for _, player in pairs(game.connected_players) do
+    local ps = state().players[player.index]
+    local burst = ps and ps.burst
+    if burst and game.tick - burst.tick >= BURST_TICKS then
+      if burst.count > 0 then
+        player.print({ "sap-diary.more-entries", burst.count, { "sap-diary-title." .. burst.last } }, { color = DIARY_COLOR })
+      end
+      ps.burst = nil
+    end
+  end
+end
+
 --- Добавляет запись команде (один раз на ключ). params — подстановки для текста.
 function diary.add(force, key, params)
   if not (force and force.valid) then return end
@@ -132,12 +152,26 @@ function diary.add(force, key, params)
   if fs.seen[key] then return end
   fs.seen[key] = true
   table.insert(fs.entries, { key = key, tick = game.tick, params = params })
+  -- Сообщение в чат: важные записи (сюжет, древние, события) — уровень «важное», прочие — «всё».
+  -- Если записи идут пачкой (за 2 секунды), вместо каждой — одно итоговое сообщение.
+  -- Открытую страницу Informatron обновит сам (informatron_page_content_update).
+  local level = notify.MINOR
+  for _, prefix in pairs(IMPORTANT_ENTRIES) do
+    if string.sub(key, 1, #prefix) == prefix then level = notify.IMPORTANT end
+  end
   for _, player in pairs(force.players) do
-    -- Открытую страницу Informatron обновит сам (informatron_page_content_update).
-    player.print({ "sap-diary.new-entry", { "sap-diary-title." .. key } }, { color = { r = 0.8, g = 0.7, b = 1 } })
+    if notify.allows(player, level) then
+      local ps = player_state(player)
+      if ps.burst and game.tick - ps.burst.tick < BURST_TICKS then
+        ps.burst.count, ps.burst.last = ps.burst.count + 1, key
+      else
+        ps.burst = { tick = game.tick, count = 0 }
+        player.print({ "sap-diary.new-entry", { "sap-diary-title." .. key } }, { color = DIARY_COLOR })
+      end
+    end
   end
   if ORIGIN_AFTER[key] then diary.add(force, ORIGIN_AFTER[key]) end
-  if key == "origin-4" then force.print({ "sap-guide.bio-ready" }) end
+  if key == "origin-4" then notify.force(force, { "sap-guide.bio-ready" }, notify.IMPORTANT) end
 end
 
 -- Окно ----------------------------------------------------------------------------

@@ -16,6 +16,7 @@ local map_markers = require("scripts.map_markers")
 local guide = require("scripts.guide")
 local ancients = require("scripts.ancients")
 local planet_events = require("scripts.planet_events")
+local notify = require("scripts.notify")
 map_markers.is_scouted = exploration.is_scouted
 exploration.on_scouted = map_markers.on_scouted
 table.insert(events.listeners, achievements.on_event)
@@ -128,6 +129,7 @@ script.on_event(defines.events.on_player_died, function(event)
   dungeon.on_player_died(event)
 end)
 script.on_nth_tick(diary.TICK_INTERVAL, diary.on_tick)
+script.on_nth_tick(121, diary.on_burst_tick)
 script.on_nth_tick(120 + 7, techtree.on_tick)
 script.on_nth_tick(techtree.AUTO_INTERVAL + 1, techtree.on_auto_tick)
 -- Карты планет: метки на разведанных планетах.
@@ -267,6 +269,14 @@ remote.add_interface("sap-core", {
       story = story.on_tick, techtree = techtree.on_tick, quality_rebuild = quality_bonus.on_configuration_changed,
     }
     handlers[which]()
+  end,
+  test_set_notifications = function(player_index, value)
+    game.get_player(player_index).mod_settings["sap-notifications"] = { value = value }
+  end,
+  test_notify_allows = function(player_index, level) return notify.allows(game.get_player(player_index), level) end,
+  test_diary_burst = function(player_index)
+    local ps = storage.diary.players[player_index]
+    return ps and ps.burst and ps.burst.count or -1
   end,
   test_planet_event = function(name)
     local site = planet_events.start(name)

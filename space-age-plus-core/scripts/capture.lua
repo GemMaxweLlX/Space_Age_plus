@@ -6,6 +6,7 @@
 local capture = {}
 
 local diary = require("scripts.diary")
+local notify = require("scripts.notify")
 
 local SEARCH_RADIUS = 3
 local CRYOSTORM_FAIL_CHANCE = 0.05
@@ -53,7 +54,7 @@ function capture.on_script_trigger_effect(event)
   local captive = surface.create_entity({ name = entry.captive, position = nest_position, force = force })
   if captive then
     diary.add(force, "capture-sa")
-    force.print({ "sap-capture.captured", { "entity-name." .. entry.captive },
+    notify.force(force, { "sap-capture.captured", { "entity-name." .. entry.captive },
                   string.format("[gps=%d,%d,%s]", nest_position.x, nest_position.y, surface.name) })
   end
 end

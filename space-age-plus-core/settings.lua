@@ -22,6 +22,9 @@ data:extend({
     default_value = true, order = "b-b" },
   { type = "bool-setting", name = "sap-planet-events", setting_type = "runtime-global",
     default_value = true, order = "b-c" },
+  -- У каждого игрока своя: сколько сообщений Space Age+ показывать в чате.
+  { type = "string-setting", name = "sap-notifications", setting_type = "runtime-per-user",
+    default_value = "all", allowed_values = { "all", "important", "none" }, order = "z-a" },
 
   -- Дерево технологий
   { type = "bool-setting", name = "sap-techtree-enabled", setting_type = "startup",

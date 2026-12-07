@@ -7,6 +7,7 @@
 -- транспорта. События не трогают постройки — фабрика работает как прежде.
 
 local diary = require("scripts.diary")
+local notify = require("scripts.notify")
 
 local planet_events = {}
 
@@ -125,7 +126,7 @@ function planet_events.start(name)
   force.chart(surface, { { position.x - 16, position.y - 16 }, { position.x + 16, position.y + 16 } })
   site.tag_pending = true
   table.insert(state().sites, site)
-  force.print({ "sap-events." .. name .. "-start", gps(surface, position) })
+  notify.force(force, { "sap-events." .. name .. "-start", gps(surface, position) }, notify.IMPORTANT)
   diary.add(force, "event-" .. name)
   if def.hazard then
     table.insert(state().hazards, { surface = surface.name, until_tick = game.tick + (def.hazard.seconds or 60) * 60,
@@ -138,7 +139,7 @@ local function warn(name, def)
   local surface = surface_of(def)
   local force = surface and base_on(surface)
   if not force then return false end
-  force.print({ "sap-events." .. name .. "-warning", def.warning })
+  notify.force(force, { "sap-events." .. name .. "-warning", def.warning }, notify.CRITICAL)
   return true
 end
 

@@ -179,6 +179,24 @@ function player_tests.register(steps, check, finish)
           remote.call("sap-diary", "text_key", "visit-vulcanus", "explorer") == "visit-vulcanus-explorer")
   end
 
+  -- Уведомления: настройка игрока и сведение пачки записей дневника.
+  steps[690] = function()
+    local p = player()
+    check("player notify: everything by default", remote.call("sap-core", "test_notify_allows", p.index, 2))
+    remote.call("sap-core", "test_set_notifications", p.index, "important")
+    check("player notify: important only hides minor", not remote.call("sap-core", "test_notify_allows", p.index, 2)
+          and remote.call("sap-core", "test_notify_allows", p.index, 1))
+    remote.call("sap-core", "test_set_notifications", p.index, "none")
+    check("player notify: none still shows danger warnings", remote.call("sap-core", "test_notify_allows", p.index, 0)
+          and not remote.call("sap-core", "test_notify_allows", p.index, 1))
+    remote.call("sap-core", "test_set_notifications", p.index, "all")
+    for _, key in pairs({ "first-reactor", "first-robot", "buildings-1000" }) do
+      remote.call("sap-diary", "add", p.force.name, key)
+    end
+    check("player notify: a burst of entries is merged", remote.call("sap-core", "test_diary_burst", p.index) >= 1,
+          remote.call("sap-core", "test_diary_burst", p.index))
+  end
+
   -- Справочник в Informatron: прогресс ступеней технологий и легенда меток.
   steps[680] = function()
     local p = player()

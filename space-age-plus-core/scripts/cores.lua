@@ -2,6 +2,8 @@
 -- в Древнем пьедестале или в Древнем узле команды, команда получает бонус этой планеты
 -- (prototypes: data-final-fixes, mod-data "sap-ancient-cores"). Одинаковые ядра не складываются.
 
+local notify = require("scripts.notify")
+
 local cores = {}
 
 cores.TICK_INTERVAL = 60
@@ -102,14 +104,14 @@ function cores.on_tick()
     for planet in pairs(now) do
       if not before[planet] then
         apply(force, planet, 1)
-        force.print({ "sap-cores.bonus-on", { "space-location-name." .. planet } })
+        notify.force(force, { "sap-cores.bonus-on", { "space-location-name." .. planet } }, notify.IMPORTANT)
         if cores.on_bonus then cores.on_bonus(force, planet) end
       end
     end
     for planet in pairs(before) do
       if not now[planet] then
         apply(force, planet, -1)
-        force.print({ "sap-cores.bonus-off", { "space-location-name." .. planet } })
+        notify.force(force, { "sap-cores.bonus-off", { "space-location-name." .. planet } }, notify.MINOR)
       end
     end
     s.applied[force.index] = now

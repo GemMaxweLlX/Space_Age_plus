@@ -8,6 +8,8 @@
 -- Какие ступени исследованы, всегда читается из самих технологий, а маяк каждый раз
 -- собирается заново — поэтому после загрузки или повторного вызова бонус не удваивается.
 
+local notify = require("scripts.notify")
+
 local quality_bonus = {}
 
 local ORDER = { "normal", "uncommon", "rare", "epic", "legendary" }
@@ -139,7 +141,7 @@ function quality_bonus.on_research_finished(event)
   local researched = researched_for(force)
   if RANK[info.quality] > (RANK[researched[info.base]] or 1) then researched[info.base] = info.quality end
   refresh_buildings(force, info.base)
-  force.print({ "sap-techtree.quality-researched", prototypes.technology[info.base].localised_name,
+  notify.force(force, { "sap-techtree.quality-researched", prototypes.technology[info.base].localised_name,
                 { "quality-name." .. info.quality }, #researched_tiers(force, info.base) })
 end
 
