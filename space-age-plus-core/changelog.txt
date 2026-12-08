@@ -6,6 +6,10 @@ Date: 2026-11-09
     - Compatibility: technologies another mod disabled or hid in the data stage are no longer put into the hidden tree (data cards could unlock them); a technology is hidden only once, so one enabled later by another mod's script stays enabled after a mod update.
     - Compatibility: planet science packs are added only to labs that accept space science packs, not to special labs of other mods; api.planet_packs_in_lab(lab, accept) overrides this.
   Major Features:
+    - Decipherer and logic lab complex are powered machines: a run takes time (10 s, 300 kW / 6 s, 200 kW) and slows down or stops without power; progress bar, lights and the lab animation are drawn while they work.
+    - New side window for both: status and power, the card, science pack checkboxes (which kinds to spend), the cost, matching technologies or the success chance, and the choice of technologies right in the window. The result stays in the machine for any player of the team.
+    - Refresh costs science packs instead of risking the card: 5, 10, 15 ... of each kind used.
+    - Logic lab complex: +5% chance for every failure in a row; a failure gives a data scrap, 10 scraps make an unidentified data card (any category). It now looks like a small lab (2x2).
     - Planet events can have a planet-wide effect (api effect field) with a start and an end message instead of a site.
     - Oxygen system: collector, generator, distributor, armor tanks, emergency system.
     - Planet exploration: telescope, generation 1 and 2 satellites.

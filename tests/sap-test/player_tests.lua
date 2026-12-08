@@ -327,47 +327,84 @@ function player_tests.register(steps, check, finish)
     local p = player()
     local dec = machine("sap-decipherer", { 6, 6 }, true)
     dec.get_inventory(defines.inventory.chest).insert({ name = "sap-data-card-logistics", count = 1, quality = "epic" })
+    dec.get_inventory(defines.inventory.chest).insert({ name = "military-science-pack", count = 10 })
     p.opened = dec
-    local panel = p.gui.relative["sap_techtree_relative"]
+    local panel = p.gui.relative["sap_decipher_panel"]
     check("player decipherer: side panel on opening", panel ~= nil)
     if not panel then return end
-    remote.call("sap-core", "test_click", p.index, panel.run)
-    local choice = p.gui.screen["sap_techtree_choice"]
-    local options = choice and find_all(choice, by_action("choose")) or {}
-    check("player decipherer: choice window with three options", #options == 3, #options)
-    check("player decipherer: refresh offered for a card", choice and find(choice, by_action("refresh")) ~= nil)
+    local toggles = find_all(panel, by_action("pack-toggle"))
+    check("player decipherer: checkbox for every pack kind", #toggles == 3, #toggles)
+    -- Снятая галочка: эти колбы не тратятся.
+    local military
+    for _, t in pairs(toggles) do if t.tags.pack == "military-science-pack" then military = t end end
+    if military then remote.call("sap-core", "test_check", p.index, military, false) end
+    remote.call("sap-core", "test_click", p.index, find(panel, by_action("run")))
+    local info = remote.call("sap-core", "test_machine_info", dec)
+    check("player decipherer: works over time", info.working and info.total > 0, serpent.line(info))
+    local inv = dec.get_inventory(defines.inventory.chest)
+    check("player decipherer: unchecked packs kept", inv.get_item_count("military-science-pack") == 10
+          and inv.get_item_count("automation-science-pack") == 0 and inv.get_item_count("logistic-science-pack") == 0)
+    -- Без электричества работа стоит.
+    remote.call("sap-core", "test_machine_step")
+    info = remote.call("sap-core", "test_machine_info", dec)
+    check("player decipherer: no progress without power", info.working and info.done == 0, serpent.line(info))
+    if info.power then info.power.energy = 1000000 end
+    remote.call("sap-core", "test_machine_step")
+    info = remote.call("sap-core", "test_machine_info", dec)
+    check("player decipherer: progress with power", info.done and info.done > 0, serpent.line(info))
+    remote.call("sap-core", "test_finish_machines")
+    local options = find_all(panel, by_action("choose"))
+    check("player decipherer: three options in the panel", #options == 3, #options)
+    -- Обновление: 5 колб каждого вида, следующее — 10.
+    inv.insert({ name = "automation-science-pack", count = 20 })
+    inv.insert({ name = "logistic-science-pack", count = 20 })
+    local refresh = find(panel, by_action("refresh"))
+    check("player decipherer: refresh offered for a card", refresh ~= nil and refresh.enabled)
+    if refresh then remote.call("sap-core", "test_click", p.index, refresh) end
+    check("player decipherer: first refresh costs 5", inv.get_item_count("automation-science-pack") == 15,
+          inv.get_item_count("automation-science-pack"))
+    remote.call("sap-core", "test_finish_machines")
+    refresh = find(panel, by_action("refresh"))
+    if refresh then remote.call("sap-core", "test_click", p.index, refresh) end
+    check("player decipherer: second refresh costs 10", inv.get_item_count("automation-science-pack") == 5,
+          inv.get_item_count("automation-science-pack"))
+    remote.call("sap-core", "test_finish_machines")
+    options = find_all(panel, by_action("choose"))
     local before = enabled_count(p.force)
     if options[1] then remote.call("sap-core", "test_click", p.index, options[1]) end
     check("player decipherer: choosing unlocks a technology", enabled_count(p.force) == before + 1,
           before .. " -> " .. enabled_count(p.force))
-    check("player decipherer: choice window closed", p.gui.screen["sap_techtree_choice"] == nil)
+    check("player decipherer: options gone after choice", #find_all(panel, by_action("choose")) == 0)
     p.opened = nil
   end
 
   -- ЛЛК -----------------------------------------------------------------------------
   steps[900] = function()
     local p = player()
-    remote.call("sap-core", "test_set_llk_chance", 20)
+    remote.call("sap-core", "test_set_llk_chance", 10)
     local llk = machine("sap-logic-lab", { -6, 6 }, false)
     p.opened = llk
-    local panel = p.gui.relative["sap_techtree_relative"]
+    local panel = p.gui.relative["sap_decipher_panel"]
     check("player llk: side panel on opening", panel ~= nil)
     if not panel then return end
-    local choice
-    local tries = 0
-    for _ = 1, 60 do
-      tries = tries + 1
-      local inv = llk.get_inventory(defines.inventory.chest)
-      inv.insert({ name = "automation-science-pack", count = 10 })
-      inv.insert({ name = "logistic-science-pack", count = 10 })
-      remote.call("sap-core", "test_click", p.index, panel.run)
-      choice = p.gui.screen["sap_techtree_choice"]
-      if choice then break end
-    end
-    local options = choice and find_all(choice, by_action("choose")) or {}
-    check("player llk: success after some tries", choice ~= nil, tries .. " tries")
-    check("player llk: at most two options, no refresh", #options >= 1 and #options <= 2
-          and find(choice, by_action("refresh")) == nil, #options)
+    local inv = llk.get_inventory(defines.inventory.chest)
+    -- Неудача: обрывок данных и +5% к шансу.
+    inv.insert({ name = "automation-science-pack", count = 10 })
+    inv.insert({ name = "logistic-science-pack", count = 10 })
+    remote.call("sap-core", "test_click", p.index, find(panel, by_action("run")))
+    remote.call("sap-core", "test_finish_machines", 0.99)
+    local info = remote.call("sap-core", "test_machine_info", llk)
+    check("player llk: failure gives a data scrap", inv.get_item_count("sap-data-scrap") == 1)
+    check("player llk: failure raises the chance", info.misses == 1, info.misses)
+    inv.insert({ name = "automation-science-pack", count = 10 })
+    inv.insert({ name = "logistic-science-pack", count = 10 })
+    remote.call("sap-core", "test_click", p.index, find(panel, by_action("run")))
+    remote.call("sap-core", "test_finish_machines", 0)
+    local options = find_all(panel, by_action("choose"))
+    check("player llk: success offers up to two, no refresh", #options >= 1 and #options <= 2
+          and find(panel, by_action("refresh")) == nil, #options)
+    info = remote.call("sap-core", "test_machine_info", llk)
+    check("player llk: success resets the chance", info.misses == 0, info.misses)
     if options[1] then remote.call("sap-core", "test_click", p.index, options[1]) end
     p.opened = nil
   end

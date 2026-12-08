@@ -160,6 +160,7 @@ local SCRIPT_ITEMS = {
   ["sap-alien-data"] = "хранилища, тайники, анализатор", ["sap-alien-data-decrypted"] = "дешифратор",
   ["sap-ancient-core"] = "последний тайник подземелья", ["sap-ancient-key"] = "Хранитель (добыча)",
   ["sap-ancient-fragment"] = "тайники, архивы, хранилища, анализатор", ["sap-ancient-relic"] = "стражи подземелий",
+  ["sap-data-scrap"] = "ЛЛК (неудачный анализ)",
 }
 local SCRIPT_PREFIXES = { "sap-data-card-", "sap-ancient-core-", "sap-ancient-glyph-" }
 

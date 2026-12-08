@@ -17,6 +17,7 @@ local guide = require("scripts.guide")
 local ancients = require("scripts.ancients")
 local planet_events = require("scripts.planet_events")
 local notify = require("scripts.notify")
+local decipher_machines = require("scripts.decipher_machines")
 local sap_registry = require("sap_registry")
 map_markers.is_scouted = exploration.is_scouted
 exploration.on_scouted = map_markers.on_scouted
@@ -97,7 +98,8 @@ end)
 -- Постройка: телескоп, бонусы качества, дневник (все постройки игрока).
 -- Постройки на космических платформах и копии (on_entity_cloned) тоже считаются: без этого
 -- машины, построенные на платформе, не получали бонус качества.
-local CLONE_HELPERS = { ["sap-tech-bonus-beacon"] = true, [techtree.AUTO_POWER] = true }
+local CLONE_HELPERS = { ["sap-tech-bonus-beacon"] = true, [techtree.AUTO_POWER] = true,
+                        ["sap-decipherer-power"] = true, ["sap-logic-lab-power"] = true }
 local function on_built(event, entity, cloned)
   if entity.name == "sap-telescope" then exploration.on_built(event) end
   quality_bonus.on_built(event)
@@ -152,6 +154,9 @@ script.on_nth_tick(diary.TICK_INTERVAL, diary.on_tick)
 script.on_nth_tick(121, diary.on_burst_tick)
 script.on_nth_tick(120 + 7, techtree.on_tick)
 script.on_nth_tick(techtree.AUTO_INTERVAL + 1, techtree.on_auto_tick)
+-- Дешифратор и ЛЛК: работа во времени, питание, окно.
+script.on_nth_tick(decipher_machines.TICK, decipher_machines.on_tick)
+script.on_event(defines.events.on_gui_checked_state_changed, decipher_machines.on_gui_checked_state_changed)
 -- Карты планет: метки на разведанных планетах.
 script.on_event(defines.events.on_chunk_charted, map_markers.on_chunk_charted)
 script.on_event(defines.events.on_surface_created, map_markers.on_surface_created)
@@ -215,6 +220,14 @@ remote.add_interface("sap-core", {
   end,
   test_auto_rule = function(entity, rule) techtree.auto_record(entity).rule = rule end,
   test_pick_rule = function(force_name, options, rule) return techtree.pick_by_rule(game.forces[force_name], options, rule) end,
+  -- Дешифратор и ЛЛК как машины: галочка колбы, мгновенное завершение работы, состояние.
+  test_check = function(player_index, element, state)
+    element.state = state
+    decipher_machines.on_gui_checked_state_changed({ element = element, player_index = player_index })
+  end,
+  test_finish_machines = function(llk_roll) decipher_machines.test_finish_all(llk_roll) end,
+  test_machine_info = function(entity) return decipher_machines.test_info(entity) end,
+  test_machine_step = function() decipher_machines.on_tick() end,
   decipher = function(force_name, entity, choice, llk_roll)
     local names, message = techtree.test_run(game.forces[force_name], entity, choice, llk_roll)
     return { names = names, message = message }
@@ -284,7 +297,7 @@ remote.add_interface("sap-core", {
   -- Замер производительности: один вызов периодического обработчика.
   bench_tick = function(which)
     local handlers = {
-      auto_decipherer = techtree.on_auto_tick, scanner = map_markers.on_scanner_tick,
+      auto_decipherer = techtree.on_auto_tick, decipher_machines = decipher_machines.on_tick, scanner = map_markers.on_scanner_tick,
       planet_events = planet_events.on_tick, hazards = planet_events.on_hazard_tick,
       diary = diary.on_tick, cores = cores.on_tick, dungeon = dungeon.on_tick, traps = dungeon.on_trap_tick,
       story = story.on_tick, techtree = techtree.on_tick, quality_rebuild = quality_bonus.on_configuration_changed,
