@@ -16,7 +16,7 @@ end
 local function products_of(list)
   local out = {}
   for _, p in pairs(list or {}) do
-    out[#out + 1] = { name = p.name, amount = p.amount or p.amount_min, type = p.type, probability = p.probability }
+    out[#out + 1] = { name = p.name, amount = p.amount or p.amount_min, type = p.type, probability = p.independent_probability or p.probability }
   end
   return out
 end

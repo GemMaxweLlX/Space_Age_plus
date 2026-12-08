@@ -37,8 +37,11 @@ do
     for _, ingredient in pairs(tech.unit.ingredients) do
       if (ingredient[1] or ingredient.name) == pack then return end
     end
+    -- Модули часто дают всем технологиям планеты один и тот же список колб (и требований):
+    -- копируем, иначе колба, добавленная одной технологии, попала бы во все сразу.
+    tech.unit.ingredients = util.table.deepcopy(tech.unit.ingredients)
     table.insert(tech.unit.ingredients, { pack, 1 })
-    tech.prerequisites = tech.prerequisites or {}
+    tech.prerequisites = util.table.deepcopy(tech.prerequisites or {})
     local has = false
     for _, pre in pairs(tech.prerequisites) do if pre == pack then has = true end end
     if not has then table.insert(tech.prerequisites, pack) end

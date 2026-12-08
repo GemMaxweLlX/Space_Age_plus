@@ -57,7 +57,13 @@ def fmt_num(x):
 
 
 def items(list_):
-    return ", ".join(f"{fmt_num(i.get('amount'))} {i['name']}" for i in list_)
+    def one(i):
+        text = f"{fmt_num(i.get('amount'))} {i['name']}"
+        chance = i.get("probability")
+        if chance is not None and chance < 1:
+            text += f" ({fmt_num(round(chance * 100, 2))}%)"
+        return text
+    return ", ".join(one(i) for i in list_)
 
 
 def constants():

@@ -141,22 +141,23 @@ local function echaris_tech(name, icon, count, prerequisites)
            prerequisites = { "sap-planet-discovery-echaris", prerequisites }, science = ECHARIS_PACKS }
 end
 
--- Улучшения Mk2
+-- Улучшения Mk2: быстрее, но потребление растёт вместе со скоростью (энергия на крафт как у
+-- исходной машины): выигрыш в месте и времени, а не в электричестве.
 sap.upgrade({
   base = "centrifuge", name = "sap-centrifuge-mk2", tint = TINT,
-  change = function(e) e.crafting_speed = e.crafting_speed * 2 end,
+  change = function(e) e.crafting_speed = e.crafting_speed * 2 e.energy_usage = "700kW" end,
   ingredients = { { "centrifuge", 1 }, { "sap-mechanite-core", 2 }, { NIVALITE, 5 } },
   tech = echaris_tech("sap-centrifuge-mk2", "__base__/graphics/icons/centrifuge.png", 800, "uranium-processing"),
 })
 sap.upgrade({
   base = "electric-furnace", name = "sap-electric-furnace-mk2", tint = TINT,
-  change = function(e) e.crafting_speed = e.crafting_speed * 1.5 e.energy_usage = "126kW" end,
+  change = function(e) e.crafting_speed = e.crafting_speed * 1.5 e.energy_usage = "270kW" end,
   ingredients = { { "electric-furnace", 1 }, { "sap-mechanite-scrap", 5 }, { "supercapacitor", 2 } },
   tech = echaris_tech("sap-electric-furnace-mk2", "__base__/graphics/icons/electric-furnace.png", 800, "advanced-material-processing-2"),
 })
 sap.upgrade({
   base = "assembling-machine-3", name = "sap-assembling-machine-mk2plus", tint = TINT,
-  change = function(e) e.crafting_speed = 2.5 end,
+  change = function(e) e.crafting_speed = 2.5 e.energy_usage = "750kW" end,
   ingredients = { { "assembling-machine-3", 1 }, { "sap-mechanite-core", 2 }, { "superconductor", 5 } },
   tech = echaris_tech("sap-assembling-machine-mk2plus", "__base__/graphics/icons/assembling-machine-3.png", 1200, "automation-3"),
 })

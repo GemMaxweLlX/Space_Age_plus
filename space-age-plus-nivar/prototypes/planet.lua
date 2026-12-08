@@ -132,7 +132,7 @@ data:extend({
     },
     prerequisites = { "cryogenic-science-pack", "sap-oxygen-systems" },
     unit = {
-      count = 1500,
+      count = 3000, -- как открытие Аквило, после которого идёт Nivar
       time = 60,
       ingredients = {
         { "automation-science-pack", 1 }, { "logistic-science-pack", 1 }, { "chemical-science-pack", 1 },
