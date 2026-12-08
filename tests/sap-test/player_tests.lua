@@ -242,7 +242,7 @@ function player_tests.register(steps, check, finish)
         return e.type == "label" and type(e.caption) == "table" and e.caption[1] == "sap-guide.text_" .. page end)
       check("player guide: page " .. page, text ~= nil)
     end
-    -- Подсказки с числами из констант: дешифратор и ЛЛК, события, передышки, настройки, планеты.
+    -- Параметры подписи окно хранит строками. Подсказки с числами из констант: дешифратор и ЛЛК, события, передышки, настройки, планеты.
     local function open_page(page)
       remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = page })
       return p.gui.screen["informatron"]
@@ -257,14 +257,15 @@ function player_tests.register(steps, check, finish)
           quality_rows and #quality_rows.children)
     local run = find_caption(root, "sap-guide.decipher-run")
     local info = remote.call("sap-core", "decipher_handbook")
-    check("player guide: decipher numbers come from the machine", run ~= nil and run.caption[2] == info.packs
-          and run.caption[4] == info.decipherer.seconds and run.caption[5] == info.decipherer.power / 1000,
+    check("player guide: decipher numbers come from the machine", run ~= nil and run.caption[2] == tostring(info.packs)
+          and run.caption[4] == tostring(info.decipherer.seconds)
+          and run.caption[5] == tostring(math.floor(info.decipherer.power / 1000 + 0.5)),
           run and serpent.line(run.caption))
     local llk = find_caption(root, "sap-guide.llk-run") or find_caption(root, "sap-guide.llk-off")
     check("player guide: decipher page covers the logic lab", llk ~= nil)
     if llk and llk.caption[1] == "sap-guide.llk-run" then
-      check("player guide: logic lab chance from the setting", llk.caption[6] == settings.global["sap-llk-chance"].value
-            and llk.caption[7] == math.floor(info.llk_pity * 100 + 0.5), serpent.line(llk.caption))
+      check("player guide: logic lab chance from the setting", llk.caption[6] == tostring(settings.global["sap-llk-chance"].value)
+            and llk.caption[7] == tostring(math.floor(info.llk_pity * 100 + 0.5)), serpent.line(llk.caption))
     end
     check("player guide: auto decipherer described", find_caption(root, "sap-guide.auto-run") ~= nil)
     root = open_page("sap-page-events")
