@@ -358,6 +358,7 @@ function player_tests.register(steps, check, finish)
     -- Обновление: 5 колб каждого вида, следующее — 10.
     inv.insert({ name = "automation-science-pack", count = 20 })
     inv.insert({ name = "logistic-science-pack", count = 20 })
+    remote.call("sap-core", "test_machine_step") -- окно замечает новые колбы на следующем обновлении
     local refresh = find(panel, by_action("refresh"))
     check("player decipherer: refresh offered for a card", refresh ~= nil and refresh.enabled)
     if refresh then remote.call("sap-core", "test_click", p.index, refresh) end
