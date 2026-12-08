@@ -9,6 +9,7 @@ Date: 2026-11-09
   Balancing:
     - Decipherer, logic lab complex and automatic decipherer spend 5 science packs of each kind per run instead of 10.
   Major Features:
+    - Informatron handbook: new pages "Decipherer and logic lab" (run time, power, packs, card quality table, refresh cost, logic lab chance and scrap), "Respites" (every planet-wide respite with its duration, interval and whether one is on now), "This game's settings" (preset and effective values, hardcore modes), "Space Age+ planets", "Oxygen", "Satellite exploration", "Capturing hives", "Dungeons and cores". "Planet events" now lists every installed event with its loot, guards, deposit or danger. All numbers come from the mod's constants, prototypes and settings.
     - Decipherer and logic lab complex are powered machines: a run takes time (10 s, 150 kW / 6 s, 100 kW) and slows down or stops without power; progress bar, lights and the lab animation are drawn while they work.
     - New side window for both: status and power, the card, science pack checkboxes (which kinds to spend), the cost, matching technologies or the success chance, and the choice of technologies right in the window. The result stays in the machine for any player of the team.
     - Refresh costs science packs instead of risking the card: 3, 6, 9 ... of each kind used.

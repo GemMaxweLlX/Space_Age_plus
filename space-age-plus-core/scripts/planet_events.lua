@@ -250,6 +250,31 @@ function planet_events.on_tick()
   end
 end
 
+--- Все события для справочника: { name, planet, interval = {min, max}, def, remaining }
+--- по планетам и именам. remaining — сколько тиков ещё идёт передышка (0, если не идёт).
+function planet_events.catalog()
+  local list = {}
+  local s = state()
+  for name, def in pairs(registry()) do
+    local remaining = 0
+    for _, e in pairs(s.effects) do
+      if e.name == name then remaining = math.max(remaining, e.until_tick - game.tick) end
+    end
+    list[#list + 1] = {
+      name = name, planet = def.planet, def = def, remaining = remaining,
+      interval = { def.interval and def.interval[1] or 45, def.interval and def.interval[2] or 90 },
+    }
+  end
+  table.sort(list, function(a, b)
+    if a.planet ~= b.planet then return a.planet < b.planet end
+    return a.name < b.name
+  end)
+  return list
+end
+
+planet_events.SITE_LIFETIME = SITE_LIFETIME
+planet_events.enabled = enabled
+
 --- Для тестов: действующие эффекты событий.
 function planet_events.effects()
   return state().effects
