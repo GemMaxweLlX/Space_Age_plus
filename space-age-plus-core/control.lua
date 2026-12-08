@@ -317,6 +317,14 @@ remote.add_interface("sap-core", {
     return site and { position = site.position, surface = site.surface, cache = site.cache, effect = site.effect } or nil
   end,
   test_planet_event_effects = function() return #planet_events.effects() end,
+  planet_event_catalog = function()
+    local list = {}
+    for _, entry in pairs(planet_events.catalog()) do
+      list[#list + 1] = { name = entry.name, planet = entry.planet, effect = entry.def.effect ~= nil }
+    end
+    return list
+  end,
+  decipher_handbook = function() return techtree.handbook() end,
   --- Для тестов: завершить все эффекты событий сейчас (сообщения о конце уйдут на ближайшей проверке).
   test_planet_event_expire = function()
     for _, e in pairs(planet_events.effects()) do e.until_tick = game.tick end

@@ -36,6 +36,13 @@ function machines.bind(c) core = c end
 
 function machines.is_machine(name) return SPEC[name] ~= nil end
 
+--- Мощность (Вт) и длительность работы (с) машины — для справочника.
+function machines.spec(name)
+  local spec = SPEC[name]
+  return spec and { power = spec.power, seconds = spec.seconds }
+end
+machines.REFRESH_SECONDS = REFRESH_SECONDS
+
 -- Записи машин ------------------------------------------------------------------------
 
 local function all()
@@ -335,7 +342,7 @@ local function build_body(body, record, plan)
         tooltip = { "sap-techtree.llk-chance-tip", math.floor(core.LLK_PITY * 100), record.misses or 0 } })
       chance.style.single_line = false
       local scrap = body.add({ type = "label", caption = { "sap-techtree.llk-scrap-hint", "[item=" .. core.SCRAP .. "]",
-        "[item=sap-data-card-unknown]" } })
+        "[item=sap-data-card-unknown]", core.scrap_per_card() } })
       scrap.style.single_line = false
       scrap.style.maximal_width = 320
     end

@@ -408,8 +408,17 @@ local function can_refresh(entity, pending)
   return pending.card ~= nil
 end
 
+--- Сколько обрывков данных нужно на неопознанную карту (из рецепта).
+local function scrap_per_card()
+  local recipe = prototypes.recipe["sap-data-card-unknown"]
+  for _, ingredient in pairs(recipe and recipe.ingredients or {}) do
+    if ingredient.name == SCRAP then return ingredient.amount end
+  end
+  return 0
+end
+
 techtree.core = {
-  PACKS_PER_USE = PACKS_PER_USE, LLK_PITY = LLK_PITY, SCRAP = SCRAP,
+  PACKS_PER_USE = PACKS_PER_USE, LLK_PITY = LLK_PITY, SCRAP = SCRAP, scrap_per_card = scrap_per_card,
   enabled = enabled, state = state, inventory_of = inventory_of, count_all = count_all,
   is_science_pack = is_science_pack, plan_decipher = plan_decipher, plan_llk = plan_llk,
   llk_chance = llk_chance, llk_disabled = llk_disabled, begin = begin, complete = complete,
@@ -760,6 +769,29 @@ end
 
 function techtree.on_force_created(event)
   sync_force(event.force)
+end
+
+--- Числа механики дешифратора и ЛЛК для справочника в Informatron: всё берётся из констант,
+--- прототипов и настроек, чтобы подсказки не расходились с балансом.
+function techtree.handbook()
+  local quality = {}
+  for _, q in ipairs({ "normal", "uncommon", "rare", "epic", "legendary" }) do
+    if QUALITY[q] and prototypes.quality[q] then
+      quality[#quality + 1] = { quality = q, improved = math.min(QUALITY[q].improved, OPTIONS_DECIPHER),
+                                survive = QUALITY[q].survive }
+    end
+  end
+  return {
+    enabled = enabled() and true or false,
+    packs = PACKS_PER_USE, options_decipher = OPTIONS_DECIPHER, options_llk = OPTIONS_LLK,
+    refresh_step = REFRESH_STEP, refresh_seconds = machines.REFRESH_SECONDS,
+    llk_disabled = llk_disabled() and true or false,
+    llk_base = settings.global["sap-llk-chance"].value / 100, llk_pity = LLK_PITY,
+    scrap = SCRAP, scrap_per_card = scrap_per_card(),
+    decipherer = machines.spec(DECIPHERER), llk = machines.spec(LOGIC_LAB),
+    auto_seconds = techtree.AUTO_INTERVAL / 60, auto_energy = AUTO_ENERGY,
+    quality = quality,
+  }
 end
 
 return techtree

@@ -236,11 +236,61 @@ function player_tests.register(steps, check, finish)
           serpent.line(bio.planets))
     -- Статические страницы справочника.
     for _, page in pairs({ "sap-page-diary", "sap-page-technologies", "sap-page-ancients", "sap-page-maps",
-                           "sap-page-events", "sap-page-messages" }) do
+                           "sap-page-messages" }) do
       remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = page })
       local text = p.gui.screen["informatron"] and find(p.gui.screen["informatron"], function(e)
         return e.type == "label" and type(e.caption) == "table" and e.caption[1] == "sap-guide.text_" .. page end)
       check("player guide: page " .. page, text ~= nil)
+    end
+    -- Подсказки с числами из констант: дешифратор и ЛЛК, события, передышки, настройки, планеты.
+    local function open_page(page)
+      remote.call("informatron", "informatron_open_to_page", { player_index = p.index, interface = "sap-guide", page_name = page })
+      return p.gui.screen["informatron"]
+    end
+    local function find_caption(page_root, key)
+      return page_root and find(page_root, function(e)
+        return e.type == "label" and type(e.caption) == "table" and e.caption[1] == key end)
+    end
+    root = open_page("sap-page-decipher")
+    local quality_rows = root and find(root, function(e) return e.name == "sap_decipher_quality" end)
+    check("player guide: decipher page has the card quality table", quality_rows ~= nil and #quality_rows.children == 3 * 6,
+          quality_rows and #quality_rows.children)
+    local run = find_caption(root, "sap-guide.decipher-run")
+    local info = remote.call("sap-core", "decipher_handbook")
+    check("player guide: decipher numbers come from the machine", run ~= nil and run.caption[2] == info.packs
+          and run.caption[4] == info.decipherer.seconds and run.caption[5] == info.decipherer.power / 1000,
+          run and serpent.line(run.caption))
+    local llk = find_caption(root, "sap-guide.llk-run") or find_caption(root, "sap-guide.llk-off")
+    check("player guide: decipher page covers the logic lab", llk ~= nil)
+    if llk and llk.caption[1] == "sap-guide.llk-run" then
+      check("player guide: logic lab chance from the setting", llk.caption[6] == settings.global["sap-llk-chance"].value
+            and llk.caption[7] == math.floor(info.llk_pity * 100 + 0.5), serpent.line(llk.caption))
+    end
+    check("player guide: auto decipherer described", find_caption(root, "sap-guide.auto-run") ~= nil)
+    root = open_page("sap-page-events")
+    check("player guide: events page", find_caption(root, "sap-guide.events-intro") ~= nil)
+    root = open_page("sap-page-respites")
+    local respites = root and find(root, function(e) return e.name == "sap_respites_table" end)
+    local respite_count = 0
+    for _, entry in pairs(remote.call("sap-core", "planet_event_catalog")) do
+      if entry.effect then respite_count = respite_count + 1 end
+    end
+    if respite_count > 0 then
+      check("player guide: respites page lists every respite", respites ~= nil and #respites.children == 4 * (respite_count + 1),
+            respites and #respites.children)
+    else
+      check("player guide: respites page without planets", find_caption(root, "sap-guide.respites-none") ~= nil)
+    end
+    root = open_page("sap-page-settings")
+    local main_settings = root and find(root, function(e) return e.name == "sap_settings_main" end)
+    check("player guide: settings page", main_settings ~= nil and #main_settings.children >= 10,
+          main_settings and #main_settings.children)
+    for _, page in pairs({ "sap-page-planets", "sap-page-oxygen", "sap-page-exploration", "sap-page-capture", "sap-page-dungeons" }) do
+      root = open_page(page)
+      check("player guide: page " .. page, root ~= nil and find(root, function(e)
+        return e.type == "label" and type(e.caption) == "table"
+          and (string.find(e.caption[1], "tips-and-tricks-item-description.", 1, true) == 1
+               or e.caption[1] == "sap-guide.planets-intro") end) ~= nil)
     end
     -- Текущие цели: список с отметками, первая невыполненная — «дальше».
     local goals = remote.call("sap-guide", "goals", p.force.name)
