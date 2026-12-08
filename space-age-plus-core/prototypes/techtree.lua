@@ -110,8 +110,8 @@ data:extend({
     name = "sap-logic-lab-working",
     layers = scaled_lab_layers("on_animation", function(l) return not l.draw_as_shadow and (l.frame_count or 1) > 1 end),
   },
-  require("prototypes.machine_power")("sap-decipherer-power", decipherer.icons, "600kW", "1MJ"),
-  require("prototypes.machine_power")("sap-logic-lab-power", logic_lab.icons, "400kW", "1MJ"),
+  require("prototypes.machine_power")("sap-decipherer-power", decipherer.icons, "300kW", "1MJ"),
+  require("prototypes.machine_power")("sap-logic-lab-power", logic_lab.icons, "200kW", "1MJ"),
   -- Обрывки данных: ЛЛК отдаёт их при неудачном анализе; из 10 собирают неопознанную карту.
   {
     type = "item", name = "sap-data-scrap",

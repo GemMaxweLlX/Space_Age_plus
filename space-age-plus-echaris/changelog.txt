@@ -1,6 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-11-09
+  Balancing:
+    - Centrifuge Mk2, electric furnace Mk2 and assembling machine Mk2+ use more power in step with their speed (700 kW, 270 kW, 750 kW).
   Bugfixes:
     - Mechanite zone centers at the edge of the generated map are retried later instead of being lost.
   Major Features:
