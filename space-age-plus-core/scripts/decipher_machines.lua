@@ -413,7 +413,7 @@ local function ensure_panel(player)
   local bar = energy.add({ type = "progressbar", name = "bar" })
   bar.style.width = 100
   bar.style.color = { 1, 0.85, 0.2 }
-  energy.add({ type = "label", name = "text" })
+  energy.add({ type = "label", name = "energy_text" })
   inner.add({ type = "flow", name = "body", direction = "vertical" })
   return frame
 end
@@ -429,7 +429,7 @@ local function update_head(frame, record)
   local buffered = power and power.valid and power.energy or 0
   local size = power and power.valid and power.electric_buffer_size or 1
   head.energy.bar.value = size > 0 and math.min(1, buffered / size) or 0
-  head.energy.text.caption = { "sap-techtree.machine-energy", spec.power / 1000,
+  head.energy.energy_text.caption = { "sap-techtree.machine-energy", spec.power / 1000,
                                spec.power * spec.seconds / 1000000 }
 end
 
