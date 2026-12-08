@@ -22,11 +22,11 @@ machines.TICK = TICK
 
 local SPEC = {
   ["sap-decipherer"] = {
-    kind = "decipherer", power = 300000, seconds = 10,
+    kind = "decipherer", power = 150000, seconds = 10,
     bar_y = -1.35, bar_w = 0.9, light = { r = 0.75, g = 0.55, b = 1.0 }, light_scale = 1.2,
   },
   ["sap-logic-lab"] = {
-    kind = "llk", power = 200000, seconds = 6, animation = "sap-logic-lab-working",
+    kind = "llk", power = 100000, seconds = 6, animation = "sap-logic-lab-working",
     bar_y = -1.25, bar_w = 1.5, light = { r = 0.5, g = 1.0, b = 0.8 }, light_scale = 1.6,
   },
 }

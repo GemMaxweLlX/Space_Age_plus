@@ -360,8 +360,8 @@ function player_tests.register(steps, check, finish)
                                       force = p.force })
     if packs then
       local inv = e.get_inventory(defines.inventory.chest)
-      inv.insert({ name = "automation-science-pack", count = 10 })
-      inv.insert({ name = "logistic-science-pack", count = 10 })
+      inv.insert({ name = "automation-science-pack", count = 5 })
+      inv.insert({ name = "logistic-science-pack", count = 5 })
     end
     return e
   end
@@ -406,19 +406,19 @@ function player_tests.register(steps, check, finish)
     remote.call("sap-core", "test_finish_machines")
     local options = find_all(panel, by_action("choose"))
     check("player decipherer: three options in the panel", #options == 3, #options)
-    -- Обновление: 5 колб каждого вида, следующее — 10.
+    -- Обновление: 3 колбы каждого вида, следующее — 6.
     inv.insert({ name = "automation-science-pack", count = 20 })
     inv.insert({ name = "logistic-science-pack", count = 20 })
     remote.call("sap-core", "test_machine_step") -- окно замечает новые колбы на следующем обновлении
     local refresh = find(panel, by_action("refresh"))
     check("player decipherer: refresh offered for a card", refresh ~= nil and refresh.enabled)
     if refresh then remote.call("sap-core", "test_click", p.index, refresh) end
-    check("player decipherer: first refresh costs 5", inv.get_item_count("automation-science-pack") == 15,
+    check("player decipherer: first refresh costs 3", inv.get_item_count("automation-science-pack") == 17,
           inv.get_item_count("automation-science-pack"))
     remote.call("sap-core", "test_finish_machines")
     refresh = find(panel, by_action("refresh"))
     if refresh then remote.call("sap-core", "test_click", p.index, refresh) end
-    check("player decipherer: second refresh costs 10", inv.get_item_count("automation-science-pack") == 5,
+    check("player decipherer: second refresh costs 6", inv.get_item_count("automation-science-pack") == 11,
           inv.get_item_count("automation-science-pack"))
     remote.call("sap-core", "test_finish_machines")
     options = find_all(panel, by_action("choose"))
@@ -441,15 +441,15 @@ function player_tests.register(steps, check, finish)
     if not panel then return end
     local inv = llk.get_inventory(defines.inventory.chest)
     -- Неудача: обрывок данных и +5% к шансу.
-    inv.insert({ name = "automation-science-pack", count = 10 })
-    inv.insert({ name = "logistic-science-pack", count = 10 })
+    inv.insert({ name = "automation-science-pack", count = 5 })
+    inv.insert({ name = "logistic-science-pack", count = 5 })
     remote.call("sap-core", "test_click", p.index, find(panel, by_action("run")))
     remote.call("sap-core", "test_finish_machines", 0.99)
     local info = remote.call("sap-core", "test_machine_info", llk)
     check("player llk: failure gives a data scrap", inv.get_item_count("sap-data-scrap") == 1)
     check("player llk: failure raises the chance", info.misses == 1, info.misses)
-    inv.insert({ name = "automation-science-pack", count = 10 })
-    inv.insert({ name = "logistic-science-pack", count = 10 })
+    inv.insert({ name = "automation-science-pack", count = 5 })
+    inv.insert({ name = "logistic-science-pack", count = 5 })
     remote.call("sap-core", "test_click", p.index, find(panel, by_action("run")))
     remote.call("sap-core", "test_finish_machines", 0)
     local options = find_all(panel, by_action("choose"))

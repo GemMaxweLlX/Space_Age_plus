@@ -48,6 +48,38 @@ steps[10] = function()
   uses = {}
   for _, ingredient in pairs(prototypes.recipe["sap-solar-panel-mk2"].ingredients) do uses[ingredient.name] = true end
   check("I1: echaris uses heat crystals when solaris installed", uses["sap-heat-resistant-crystal"] == true)
+  -- Колба планеты в цене технологии — только вместе с технологией этой колбы в требованиях
+  -- (раньше общий список колб модуля протаскивал колбу Глебы во все технологии Echaris).
+  local planet_packs = prototypes.mod_data["sap-planet-packs"].data
+  local function requires(tech, target, seen)
+    if tech.name == target then return true end
+    seen = seen or {}
+    if seen[tech.name] then return false end
+    seen[tech.name] = true
+    for _, pre in pairs(tech.prerequisites) do
+      if requires(pre, target, seen) then return true end
+    end
+    return false
+  end
+  local orphan = {}
+  for name, tech in pairs(prototypes.technology) do
+    for _, ingredient in pairs(tech.research_unit_ingredients or {}) do
+      if planet_packs[ingredient.name] and name ~= ingredient.name and not requires(tech, ingredient.name) then
+        orphan[#orphan + 1] = name .. ":" .. ingredient.name
+      end
+    end
+  end
+  check("packs: every planet pack comes with its technology", #orphan == 0, table.concat(orphan, ", "))
+  local function needs(tech_name, pack)
+    for _, ingredient in pairs(prototypes.technology[tech_name].research_unit_ingredients) do
+      if ingredient.name == pack then return true end
+    end
+    return false
+  end
+  check("packs: echaris accumulator needs no gleba pack", not needs("sap-accumulator-mk2", "sap-symbiotic-science-pack"))
+  if prototypes.technology["sap-thermite"] then
+    check("packs: solaris thermite needs no fulgora pack", not needs("sap-thermite", "sap-ionic-science-pack"))
+  end
   check("mk1 hidden at start", not force.technologies["sap-satellite-mk1"].enabled)
   check("echaris discovery hidden", not force.technologies["sap-planet-discovery-echaris"].enabled
     and not force.technologies["sap-planet-discovery-echaris"].visible_when_disabled)
@@ -184,8 +216,8 @@ steps[60] = function()
   local decipherer = surface.create_entity({ name = "sap-decipherer", position = pos, force = "player" })
   local inv = decipherer.get_inventory(defines.inventory.chest)
   inv.insert({ name = "sap-data-card-logistics", count = 1, quality = "rare" })
-  inv.insert({ name = "automation-science-pack", count = 10 })
-  inv.insert({ name = "logistic-science-pack", count = 10 })
+  inv.insert({ name = "automation-science-pack", count = 5 })
+  inv.insert({ name = "logistic-science-pack", count = 5 })
   local quality
   for _, stack in pairs(inv.get_contents()) do
     if stack.name == "sap-data-card-logistics" then quality = stack.quality end
@@ -1009,7 +1041,7 @@ steps[8790] = function()
   local after = 0
   for n in pairs(force.technologies) do if force.technologies[n].enabled then after = after + 1 end end
   check("auto decipherer: unlocks a technology without a player", r.done == true and after > before, r.status)
-  check("auto decipherer: spends packs", inv.get_item_count("automation-science-pack") == 10)
+  check("auto decipherer: spends packs", inv.get_item_count("automation-science-pack") == 15)
   check("auto decipherer: spends power", power and power.energy < 10000000, power and power.energy)
   -- Правила: варианты с известной ценой.
   local options = { { tech = "logistics-2", quality = "normal" }, { tech = "automation-2", quality = "rare" },
@@ -1031,8 +1063,8 @@ steps[8800] = function()
     local e = surface.create_entity({ name = name, position = surface.find_non_colliding_position(name, near, 40, 1),
                                       force = force })
     local inv = e.get_inventory(defines.inventory.chest)
-    inv.insert({ name = "automation-science-pack", count = 10 })
-    inv.insert({ name = "logistic-science-pack", count = 10 })
+    inv.insert({ name = "automation-science-pack", count = 5 })
+    inv.insert({ name = "logistic-science-pack", count = 5 })
     return e, inv
   end
   local dec, dinv = machine("sap-decipherer", { -60, -60 })

@@ -1,6 +1,8 @@
 ---------------------------------------------------------------------------------------------------
 Version: 0.1.0
 Date: 2026-11-09
+  Balancing:
+    - Nivar discovery costs 3000 units instead of 1500, like Aquilo discovery.
   Major Features:
     - Warm front event: the cryostorm ends and no new one starts for 10 minutes.
     - Nivar, moon of Aquilo: ice desert without surface resources, buildings need heating.

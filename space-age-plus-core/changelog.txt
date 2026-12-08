@@ -2,14 +2,17 @@
 Version: 0.1.0
 Date: 2026-11-09
   Bugfixes:
+    - Planet science packs are added to each technology separately: a pack needed by one technology of a planet no longer leaks into all of them (Echaris technologies no longer need the Gleba pack, Solaris technologies no longer need the Fulgora pack), and every planet pack in a cost comes with its technology as a prerequisite.
     - Buildings placed on space platforms and copies made with entity cloning are now handled like any other building: quality technology bonuses, automatic decipherers, scanners; Solaris overheating and the Nivar cryostorm see cloned machines. The hidden bonus beacon and decipherer power of a cloned machine are not duplicated.
     - Compatibility: technologies another mod disabled or hid in the data stage are no longer put into the hidden tree (data cards could unlock them); a technology is hidden only once, so one enabled later by another mod's script stays enabled after a mod update.
     - Compatibility: planet science packs are added only to labs that accept space science packs, not to special labs of other mods; api.planet_packs_in_lab(lab, accept) overrides this.
+  Balancing:
+    - Decipherer, logic lab complex and automatic decipherer spend 5 science packs of each kind per run instead of 10.
   Major Features:
     - Informatron handbook: new pages "Decipherer and logic lab" (run time, power, packs, card quality table, refresh cost, logic lab chance and scrap), "Respites" (every planet-wide respite with its duration, interval and whether one is on now), "This game's settings" (preset and effective values, hardcore modes), "Space Age+ planets", "Oxygen", "Satellite exploration", "Capturing hives", "Dungeons and cores". "Planet events" now lists every installed event with its loot, guards, deposit or danger. All numbers come from the mod's constants, prototypes and settings.
-    - Decipherer and logic lab complex are powered machines: a run takes time (10 s, 300 kW / 6 s, 200 kW) and slows down or stops without power; progress bar, lights and the lab animation are drawn while they work.
+    - Decipherer and logic lab complex are powered machines: a run takes time (10 s, 150 kW / 6 s, 100 kW) and slows down or stops without power; progress bar, lights and the lab animation are drawn while they work.
     - New side window for both: status and power, the card, science pack checkboxes (which kinds to spend), the cost, matching technologies or the success chance, and the choice of technologies right in the window. The result stays in the machine for any player of the team.
-    - Refresh costs science packs instead of risking the card: 5, 10, 15 ... of each kind used.
+    - Refresh costs science packs instead of risking the card: 3, 6, 9 ... of each kind used.
     - Logic lab complex: +5% chance for every failure in a row; a failure gives a data scrap, 10 scraps make an unidentified data card (any category). It now looks like a small lab (2x2).
     - Planet events can have a planet-wide effect (api effect field) with a start and an end message instead of a site.
     - Oxygen system: collector, generator, distributor, armor tanks, emergency system.

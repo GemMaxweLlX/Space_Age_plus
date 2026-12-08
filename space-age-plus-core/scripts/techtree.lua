@@ -33,10 +33,10 @@ local WRECK = "sap-data-wreck"
 local STARTING_WRECK = "sap-starting-wreck"
 local CARD_PREFIX = "sap-data-card-"
 
-local PACKS_PER_USE = 10
+local PACKS_PER_USE = 5
 local OPTIONS_DECIPHER = 3
 local OPTIONS_LLK = 2
-local REFRESH_STEP = 5 -- обновление списка: 5, 10, 15 … колб каждого вида
+local REFRESH_STEP = 3 -- обновление списка: 3, 6, 9 … колб каждого вида
 local LLK_PITY = 0.05 -- ЛЛК: +5% к шансу за каждую неудачу подряд
 local SCRAP = "sap-data-scrap"
 
