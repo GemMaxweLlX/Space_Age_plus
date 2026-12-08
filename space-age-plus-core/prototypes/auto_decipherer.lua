@@ -16,25 +16,7 @@ box.fast_replaceable_group = nil
 box.next_upgrade = nil
 box.picture = require("prototypes.api").rendered_layers(require("prototypes.sprites.auto-decipherer"), "sprite")
 
-local power = {
-  type = "electric-energy-interface",
-  name = "sap-auto-decipherer-power",
-  icons = box.icons,
-  flags = { "not-on-map", "placeable-off-grid", "not-blueprintable", "not-deconstructable", "not-upgradable",
-            "no-copy-paste", "hide-alt-info" },
-  hidden = true,
-  selectable_in_game = false,
-  collision_box = { { -0.3, -0.3 }, { 0.3, 0.3 } },
-  collision_mask = { layers = {} },
-  energy_source = {
-    type = "electric",
-    usage_priority = "secondary-input",
-    buffer_capacity = "10MJ",
-    input_flow_limit = "1MW",
-  },
-  energy_production = "0W",
-  energy_usage = "0W",
-}
+local power = require("prototypes.machine_power")("sap-auto-decipherer-power", box.icons, "1MW", "10MJ")
 
 data:extend({
   box,

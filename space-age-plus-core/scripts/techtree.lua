@@ -1,13 +1,16 @@
 -- Скрытое дерево технологий — runtime (docs: Технологии).
 --
 -- Дешифратор: игрок кладёт в него карту данных и колбы и нажимает «Расшифровать».
---   Тратится по 10 колб каждого вида. Из скрытых технологий категории карты, которые можно
---   исследовать этими колбами, предлагаются три. Качество карты даёт «улучшенные» варианты
---   (технология запоминается с качеством карты — для бонусов I3). «Выбрать» открывает
---   технологию в дереве, её исследуют в обычной лаборатории. «Обновить» — новый список,
---   но карта может сломаться. После выбора карта может уцелеть (шанс по качеству).
--- ЛЛК: только колбы, шанс 10-20% (настройка), выбор из двух, обычное качество.
---   Хардкор «Только дешифратор» отключает ЛЛК.
+--   Тратится по 10 колб каждого отмеченного в окне вида. Из скрытых технологий категории
+--   карты, которые можно исследовать этими колбами, предлагаются три. Качество карты даёт
+--   «улучшенные» варианты (технология запоминается с качеством карты — для бонусов I3).
+--   «Выбрать» открывает технологию в дереве, её исследуют в обычной лаборатории. «Обновить» —
+--   новый список за колбы, каждое следующее обновление дороже. После выбора карта может
+--   уцелеть (шанс по качеству). Неопознанная карта — технологии любой категории.
+-- ЛЛК: только колбы, шанс 10-20% (настройка) +5% за каждую неудачу подряд, выбор из двух,
+--   обычное качество. Неудача даёт обрывок данных. Хардкор «Только дешифратор» отключает ЛЛК.
+-- Обе машины работают несколько секунд и тратят электричество: окно, задания, анимация —
+--   scripts/decipher_machines.lua.
 -- Автоматический дешифратор: манипуляторы кладут карты и колбы, раз в цикл машина сама
 --   расшифровывает карту и выбирает технологию по правилу из окна (лучшее качество, самая
 --   дешёвая, самая дорогая, случайная). Тратит электричество; «Обновить» не использует.
@@ -22,6 +25,7 @@ local quality_bonus = require("scripts.quality_bonus")
 local diary = require("scripts.diary")
 local dungeon = require("scripts.dungeon")
 local ancients = require("scripts.ancients")
+local machines = require("scripts.decipher_machines")
 
 local DECIPHERER = "sap-decipherer"
 local LOGIC_LAB = "sap-logic-lab"
@@ -32,7 +36,9 @@ local CARD_PREFIX = "sap-data-card-"
 local PACKS_PER_USE = 10
 local OPTIONS_DECIPHER = 3
 local OPTIONS_LLK = 2
-local REFRESH_BREAK_CHANCE = 0.25
+local REFRESH_STEP = 5 -- обновление списка: 5, 10, 15 … колб каждого вида
+local LLK_PITY = 0.05 -- ЛЛК: +5% к шансу за каждую неудачу подряд
+local SCRAP = "sap-data-scrap"
 
 local QUALITY = {
   normal = { improved = 0, survive = 0.10 },
@@ -49,8 +55,6 @@ local VAULT = "sap-alien-vault"
 local VAULT_CHANCE = 1 / 80
 local VAULT_DISTANCE = 200
 local GUARDIANS = 2
-local FRAME_RELATIVE = "sap_techtree_relative"
-local FRAME_CHOICE = "sap_techtree_choice"
 
 local AUTO = "sap-auto-decipherer"
 local AUTO_POWER = "sap-auto-decipherer-power"
@@ -170,19 +174,21 @@ local function is_science_pack(name)
 end
 
 --- Виды колб в инвентаре, которых хватает на одно использование (любого качества).
-local function available_packs(inventory)
+--- excluded — виды, снятые игроком в окне машины.
+local function available_packs(inventory, excluded)
   local packs = {}
   for _, stack in pairs(inventory.get_contents()) do
-    if is_science_pack(stack.name) and count_all(inventory, stack.name) >= PACKS_PER_USE then
+    if is_science_pack(stack.name) and not (excluded and excluded[stack.name])
+        and count_all(inventory, stack.name) >= PACKS_PER_USE then
       packs[stack.name] = true
     end
   end
   return packs
 end
 
-local function consume_packs(inventory, packs)
+local function consume_packs(inventory, packs, amount)
   for pack in pairs(packs) do
-    local left = PACKS_PER_USE
+    local left = amount or PACKS_PER_USE
     for _, stack in pairs(inventory.get_contents()) do
       if left <= 0 then break end
       if stack.name == pack then
@@ -197,7 +203,10 @@ local function find_card(inventory)
     if string.sub(stack.name, 1, #CARD_PREFIX) == CARD_PREFIX then
       local quality = stack.quality
       if type(quality) ~= "string" then quality = quality and quality.name or "normal" end
-      return { name = stack.name, quality = quality, category = string.sub(stack.name, #CARD_PREFIX + 1) }
+      local category = string.sub(stack.name, #CARD_PREFIX + 1)
+      -- Неопознанная карта (из обрывков данных ЛЛК): любая категория, кроме инопланетной.
+      if category == "unknown" then category = nil end
+      return { name = stack.name, quality = quality, category = category }
     end
   end
   return nil
@@ -251,121 +260,118 @@ local function roll_options(force, card, packs)
   return options
 end
 
--- Окна --------------------------------------------------------------------------
+-- Работа машин -------------------------------------------------------------------
+-- Каждая расшифровка идёт в три шага, общих для дешифратора, ЛЛК и автоматического дешифратора:
+--   plan     — что машина сделает сейчас и что потратит (без изменений; по нему строится окно);
+--   begin    — забрать колбы, карту или данные из ящика (машина начала работу);
+--   complete — результат: варианты технологий, сообщение или расшифрованные данные.
+-- Дешифратор и ЛЛК между begin и complete работают несколько секунд и тратят электричество
+-- (scripts/decipher_machines.lua), автоматический дешифратор делает всё за один цикл.
 
-local function close_choice(player)
-  local frame = player.gui.screen[FRAME_CHOICE]
-  if frame then frame.destroy() end
-  state().pending[player.index] = nil
-end
-
-local function show_choice(player, pending)
-  local screen = player.gui.screen
-  if screen[FRAME_CHOICE] then screen[FRAME_CHOICE].destroy() end
-  local frame = screen.add({ type = "frame", name = FRAME_CHOICE, direction = "vertical",
-                             caption = { "sap-techtree.choice-title" } })
-  frame.auto_center = true
-  local row = frame.add({ type = "flow", direction = "horizontal" })
-  for i, option in ipairs(pending.options) do
-    local card = row.add({ type = "frame", direction = "vertical", style = "inside_shallow_frame_with_padding" })
-    card.add({ type = "sprite", sprite = "technology/" .. option.tech })
-    card.add({ type = "label", caption = prototypes.technology[option.tech].localised_name })
-    card.add({ type = "label", caption = { "sap-techtree.quality",
-      { "quality-name." .. option.quality } } })
-    card.add({ type = "button", caption = { "sap-techtree.choose" },
-               tags = { sap_action = "choose", index = i } })
-  end
-  local buttons = frame.add({ type = "flow", direction = "horizontal" })
-  if pending.can_refresh then
-    buttons.add({ type = "button", caption = { "sap-techtree.refresh" }, tags = { sap_action = "refresh" } })
-  end
-  buttons.add({ type = "button", caption = { "sap-techtree.cancel" }, tags = { sap_action = "cancel" } })
-end
-
-local function ensure_relative(player)
-  if player.gui.relative[FRAME_RELATIVE] then return end
-  local frame = player.gui.relative.add({
-    type = "frame", name = FRAME_RELATIVE, direction = "vertical",
-    caption = { "sap-techtree.panel-title" },
-    anchor = { gui = defines.relative_gui_type.container_gui,
-               position = defines.relative_gui_position.right,
-               names = { DECIPHERER, LOGIC_LAB } },
-  })
-  frame.add({ type = "label", name = "hint", caption = { "sap-techtree.panel-hint" } })
-  frame.add({ type = "button", name = "run", caption = { "sap-techtree.run" }, tags = { sap_action = "run" } })
-end
-
--- Действия ----------------------------------------------------------------------
-
--- Логика без окна: возвращает { message = LocalisedString } и/или { pending = выбор }.
--- Окна (run_decipherer, run_logic_lab) только показывают результат игроку.
-
-local function decipher_step(force, entity)
+--- Что сделает дешифратор. Возвращает план { type, card, packs, count } или { message }.
+local function plan_decipher(force, entity, excluded)
   local inventory = inventory_of(entity)
-  -- Зашифрованные инопланетные данные расшифровываются первыми, по одной за нажатие.
-  if count_all(inventory, "sap-alien-data") > 0 then
+  -- Зашифрованные инопланетные данные и фрагменты древних расшифровываются первыми, без колб.
+  if count_all(inventory, "sap-alien-data") > 0 then return { type = "alien", packs = {} } end
+  if count_all(inventory, "sap-ancient-fragment") > 0 then return { type = "fragment", packs = {} } end
+  local card = find_card(inventory)
+  if not card then return { message = { "sap-techtree.no-card" } } end
+  local packs = available_packs(inventory, excluded)
+  if next(packs) == nil then return { message = { "sap-techtree.no-packs", PACKS_PER_USE }, card = card } end
+  local count = #candidates(force, card.category, packs)
+  if count == 0 then return { message = { "sap-techtree.nothing-to-decipher" }, card = card, packs = packs } end
+  return { type = "decipher", card = card, packs = packs, count = count }
+end
+
+local function llk_disabled()
+  return sap_settings.get("sap-hardcore-decipher-only")
+end
+
+--- Шанс ЛЛК с защитой от невезения: каждая неудача подряд прибавляет LLK_PITY.
+local function llk_chance(misses)
+  return math.min(1, settings.global["sap-llk-chance"].value / 100 + (misses or 0) * LLK_PITY)
+end
+
+--- Что сделает ЛЛК.
+local function plan_llk(force, entity, excluded)
+  if llk_disabled() then return { message = { "sap-techtree.llk-disabled" } } end
+  local packs = available_packs(inventory_of(entity), excluded)
+  if next(packs) == nil then return { message = { "sap-techtree.no-packs", PACKS_PER_USE } } end
+  if #candidates(force, nil, packs) == 0 then return { message = { "sap-techtree.nothing-to-decipher" }, packs = packs } end
+  return { type = "llk", packs = packs }
+end
+
+--- Кладёт предмет в машину, а если места нет — рядом на землю.
+local function give_back(entity, stack)
+  if not (stack and entity and entity.valid) then return end
+  local inserted = inventory_of(entity).insert(stack)
+  if inserted < (stack.count or 1) then
+    entity.surface.spill_item_stack({ position = entity.position,
+      stack = { name = stack.name, count = (stack.count or 1) - inserted, quality = stack.quality },
+      enable_looted = true, force = entity.force, allow_belts = false })
+  end
+end
+
+local function card_stack(card)
+  return card and { name = card.name, count = 1, quality = card.quality }
+end
+
+--- Начинает работу по плану: забирает из ящика всё, что она тратит. Возвращает задание.
+local function begin(entity, plan, packs_amount)
+  local inventory = inventory_of(entity)
+  local job = { type = plan.type, packs = plan.packs, card = plan.card }
+  if plan.type == "alien" then
     inventory.remove({ name = "sap-alien-data", count = 1 })
-    inventory.insert({ name = "sap-alien-data-decrypted", count = 1 })
+  elseif plan.type == "fragment" then
+    inventory.remove({ name = "sap-ancient-fragment", count = 1 })
+  else
+    consume_packs(inventory, plan.packs, packs_amount)
+    if plan.type == "decipher" then remove_card(inventory, plan.card) end
+  end
+  return job
+end
+
+--- Результат работы. roll — для тестов (ЛЛК). Возвращает { message, pending, success }.
+local function complete(force, entity, job, record, roll)
+  if job.type == "alien" then
+    give_back(entity, { name = "sap-alien-data-decrypted", count = 1 })
     diary.add(force, "first-decryption")
     diary.add(force, "alien-data-after")
     return { message = { "sap-techtree.alien-decrypted" }, decrypted = true }
-  end
-  -- Фрагменты записей древних — тоже первыми: следующая запись по порядку.
-  if count_all(inventory, "sap-ancient-fragment") > 0 then
-    inventory.remove({ name = "sap-ancient-fragment", count = 1 })
+  elseif job.type == "fragment" then
     if ancients.read_fragment(force) then
       return { message = { "sap-techtree.fragment-read", ancients.read_count(force), ancients.FRAGMENTS }, decrypted = true }
     end
-    inventory.insert({ name = "sap-alien-data-decrypted", count = 1 })
+    give_back(entity, { name = "sap-alien-data-decrypted", count = 1 })
     return { message = { "sap-techtree.fragment-known" }, decrypted = true }
+  elseif job.type == "llk" then
+    local misses = record and record.misses or 0
+    if (roll or math.random()) >= llk_chance(misses) then
+      if record then record.misses = misses + 1 end
+      give_back(entity, { name = SCRAP, count = 1 })
+      return { message = { "sap-techtree.llk-failed" } }
+    end
+    if record then record.misses = 0 end
+    local list = categories()
+    local names = pick(candidates(force, list[math.random(1, #list)], job.packs), OPTIONS_LLK)
+    if #names == 0 then names = pick(candidates(force, nil, job.packs), OPTIONS_LLK) end
+    if #names == 0 then return { message = { "sap-techtree.nothing-to-decipher" } } end
+    local options = {}
+    for i, name in ipairs(names) do options[i] = { tech = name, quality = "normal" } end
+    return { pending = { options = options, packs = job.packs } }
   end
-  local card = find_card(inventory)
-  if not card then return { message = { "sap-techtree.no-card" } } end
-  local packs = available_packs(inventory)
-  if next(packs) == nil then return { message = { "sap-techtree.no-packs", PACKS_PER_USE } } end
-  local options = roll_options(force, card, packs)
-  if #options == 0 then return { message = { "sap-techtree.nothing-to-decipher" } } end
-  consume_packs(inventory, packs)
-  return { pending = { entity = entity, card = card, packs = packs, options = options, can_refresh = true } }
-end
-
-local function logic_lab_step(force, entity, roll)
-  if sap_settings.get("sap-hardcore-decipher-only") then return { message = { "sap-techtree.llk-disabled" } } end
-  local inventory = inventory_of(entity)
-  local packs = available_packs(inventory)
-  if next(packs) == nil then return { message = { "sap-techtree.no-packs", PACKS_PER_USE } } end
-  consume_packs(inventory, packs)
-  local chance = settings.global["sap-llk-chance"].value / 100
-  if (roll or math.random()) >= chance then return { message = { "sap-techtree.llk-failed" } } end
-  local list = categories()
-  local category = list[math.random(1, #list)]
-  local names = pick(candidates(force, category, packs), OPTIONS_LLK)
-  if #names == 0 then names = pick(candidates(force, nil, packs), OPTIONS_LLK) end
-  if #names == 0 then return { message = { "sap-techtree.nothing-to-decipher" } } end
-  local options = {}
-  for i, name in ipairs(names) do options[i] = { tech = name, quality = "normal" } end
-  return { pending = { entity = entity, options = options, can_refresh = false } }
-end
-
-local function show_result(player, result)
-  if result.message then player.print(result.message) end
-  if result.pending then
-    state().pending[player.index] = result.pending
-    show_choice(player, result.pending)
+  -- decipher и refresh: карта уже в машине (в задании), колбы потрачены.
+  local options = roll_options(force, job.card, job.packs)
+  if #options == 0 then
+    give_back(entity, card_stack(job.card))
+    return { message = { "sap-techtree.nothing-to-decipher" } }
   end
+  return { pending = { card = job.card, packs = job.packs, options = options, refreshes = job.refreshes or 0 } }
 end
 
-local function run_decipherer(player, entity)
-  show_result(player, decipher_step(player.force, entity))
-end
-
-local function run_logic_lab(player, entity)
-  show_result(player, logic_lab_step(player.force, entity))
-end
-
---- Применяет выбор варианта: открывает технологию, решает судьбу карты.
---- Возвращает список сообщений.
-local function apply_choice(force, pending, index)
+--- Применяет выбор варианта: открывает технологию, решает судьбу карты (уцелевшая
+--- возвращается в машину). Возвращает список сообщений.
+local function apply_choice(force, pending, index, entity)
   local option = pending.options[index]
   if not option then return {} end
   local messages = {}
@@ -375,45 +381,42 @@ local function apply_choice(force, pending, index)
   diary.on_tech_unlocked(force, option.tech, option.quality, info and info.category, was_unlocked)
   force.print({ "sap-techtree.unlocked", prototypes.technology[option.tech].localised_name,
                 { "quality-name." .. option.quality } })
-  if pending.card and pending.entity and pending.entity.valid then
+  if pending.card then
     local survive = QUALITY[pending.card.quality] and QUALITY[pending.card.quality].survive or 0
     if math.random() >= survive then
-      remove_card(inventory_of(pending.entity), pending.card)
       messages[#messages + 1] = { "sap-techtree.card-used" }
     else
+      give_back(entity, card_stack(pending.card))
       messages[#messages + 1] = { "sap-techtree.card-survived" }
     end
   end
   return messages
 end
 
-local function choose(player, index)
-  local pending = state().pending[player.index]
-  if not pending then return end
-  for _, message in pairs(apply_choice(player.force, pending, index)) do player.print(message) end
-  close_choice(player)
+--- Цена обновления списка: с каждым обновлением дороже (REFRESH_STEP, 2×, 3× … колб каждого вида).
+local function refresh_cost(pending)
+  return REFRESH_STEP * ((pending.refreshes or 0) + 1)
 end
 
-local function refresh(player)
-  local pending = state().pending[player.index]
-  if not (pending and pending.card and pending.entity and pending.entity.valid) then
-    close_choice(player)
-    return
+--- Хватает ли колб на обновление (виды — те же, что потратила расшифровка).
+local function can_refresh(entity, pending)
+  local inventory = inventory_of(entity)
+  local cost = refresh_cost(pending)
+  for pack in pairs(pending.packs or {}) do
+    if count_all(inventory, pack) < cost then return false end
   end
-  if math.random() < REFRESH_BREAK_CHANCE then
-    remove_card(inventory_of(pending.entity), pending.card)
-    player.print({ "sap-techtree.card-broken" })
-    close_choice(player)
-    return
-  end
-  local options = roll_options(player.force, pending.card, pending.packs)
-  if #options == 0 then
-    close_choice(player)
-    return
-  end
-  pending.options = options
-  show_choice(player, pending)
+  return pending.card ~= nil
 end
+
+techtree.core = {
+  PACKS_PER_USE = PACKS_PER_USE, LLK_PITY = LLK_PITY, SCRAP = SCRAP,
+  enabled = enabled, state = state, inventory_of = inventory_of, count_all = count_all,
+  is_science_pack = is_science_pack, plan_decipher = plan_decipher, plan_llk = plan_llk,
+  llk_chance = llk_chance, llk_disabled = llk_disabled, begin = begin, complete = complete,
+  apply_choice = apply_choice, give_back = give_back, card_stack = card_stack,
+  refresh_cost = refresh_cost, can_refresh = can_refresh, consume_packs = consume_packs,
+}
+machines.bind(techtree.core)
 
 -- Автоматический дешифратор ------------------------------------------------------
 
@@ -451,12 +454,12 @@ function techtree.pick_by_rule(force, options, rule)
 end
 
 local function auto_register(entity)
-  local machines = auto_state()
-  if machines[entity.unit_number] then return machines[entity.unit_number] end
+  local autos = auto_state()
+  if autos[entity.unit_number] then return autos[entity.unit_number] end
   local power = entity.surface.create_entity({ name = AUTO_POWER, position = entity.position, force = entity.force })
   if power then power.destructible = false end
   local record = { entity = entity, power = power, rule = "quality", status = { "sap-techtree.auto-idle" } }
-  machines[entity.unit_number] = record
+  autos[entity.unit_number] = record
   return record
 end
 
@@ -511,25 +514,25 @@ function techtree.auto_step(record)
     return false
   end
   local force = entity.force
-  local result = decipher_step(force, entity)
+  local plan = plan_decipher(force, entity, nil)
+  if not plan.type then
+    record.status = plan.message or { "sap-techtree.auto-idle" }
+    return false
+  end
+  local result = complete(force, entity, begin(entity, plan), nil)
+  power.energy = power.energy - AUTO_ENERGY
   if result.pending then
     local pending = result.pending
     local index = techtree.pick_by_rule(force, pending.options, record.rule)
     local option = pending.options[index]
-    apply_choice(force, pending, index)
-    power.energy = power.energy - AUTO_ENERGY
+    apply_choice(force, pending, index, entity)
     record.status = { "sap-techtree.auto-unlocked", prototypes.technology[option.tech].localised_name,
                       { "quality-name." .. option.quality } }
     diary.add(force, "auto-decipherer")
     return true
   end
-  if result.decrypted then
-    power.energy = power.energy - AUTO_ENERGY
-    record.status = result.message
-    return true
-  end
   record.status = result.message or { "sap-techtree.auto-idle" }
-  return false
+  return result.decrypted == true
 end
 
 function techtree.on_auto_tick()
@@ -552,9 +555,11 @@ end
 
 function techtree.on_built(entity)
   if entity.name == AUTO then auto_register(entity) end
+  machines.on_built(entity)
 end
 
 function techtree.on_removed(event)
+  machines.on_removed(event)
   local entity = event.entity
   if not (entity and entity.valid and entity.name == AUTO) then return end
   local record = auto_state()[entity.unit_number]
@@ -598,11 +603,7 @@ function techtree.on_gui_opened(event)
     ensure_auto_panel(player)
     auto_refresh_panel(player, auto_state()[entity.unit_number] or auto_register(entity))
   elseif entity.name == DECIPHERER or entity.name == LOGIC_LAB then
-    ensure_relative(player)
-    local frame = player.gui.relative[FRAME_RELATIVE]
-    frame.run.caption = entity.name == DECIPHERER and { "sap-techtree.run" } or { "sap-techtree.run-llk" }
-    frame.hint.caption = entity.name == DECIPHERER and { "sap-techtree.panel-hint" }
-      or { "sap-techtree.panel-hint-llk", settings.global["sap-llk-chance"].value }
+    machines.on_gui_opened(player, entity)
   elseif entity.name == WRECK then
     local s = state()
     s.opened_wrecks = s.opened_wrecks or {}
@@ -630,22 +631,7 @@ function techtree.on_gui_click(event)
   if not (element and element.valid and element.tags and element.tags.sap_action) then return end
   local player = game.get_player(event.player_index)
   if not player then return end
-  local action = element.tags.sap_action
-  if action == "run" then
-    local entity = player.opened
-    if not (entity and entity.object_name == "LuaEntity" and entity.valid) then return end
-    if entity.name == DECIPHERER then
-      run_decipherer(player, entity)
-    elseif entity.name == LOGIC_LAB then
-      run_logic_lab(player, entity)
-    end
-  elseif action == "choose" then
-    choose(player, element.tags.index)
-  elseif action == "refresh" then
-    refresh(player)
-  elseif action == "cancel" then
-    close_choice(player)
-  end
+  machines.on_gui_click(player, element)
 end
 
 function techtree.on_chunk_generated(event)
@@ -743,18 +729,22 @@ function techtree.on_configuration_changed()
   for _, surface in pairs(game.surfaces) do
     for _, entity in pairs(surface.find_entities_filtered({ name = AUTO })) do auto_register(entity) end
   end
+  machines.on_configuration_changed()
   if not enabled() then return end
   sync_all()
 end
 
---- Для тестов: дешифратор/ЛЛК без окна. Возвращает имена предложенных технологий
---- (или nil и ключ сообщения) и сразу выбирает вариант choice, если он задан.
+--- Для тестов: дешифратор/ЛЛК без окна и без ожидания. Возвращает имена предложенных
+--- технологий (или nil и ключ сообщения) и сразу выбирает вариант choice, если он задан.
 function techtree.test_run(force, entity, choice, llk_roll)
-  local result = entity.name == LOGIC_LAB and logic_lab_step(force, entity, llk_roll) or decipher_step(force, entity)
+  local record = machines.record(entity)
+  local plan = entity.name == LOGIC_LAB and plan_llk(force, entity, nil) or plan_decipher(force, entity, nil)
+  if not plan.type then return nil, plan.message and plan.message[1] end
+  local result = complete(force, entity, begin(entity, plan), record, llk_roll)
   if not result.pending then return nil, result.message and result.message[1] end
   local names = {}
   for i, option in ipairs(result.pending.options) do names[i] = option.tech .. ":" .. option.quality end
-  if choice then apply_choice(force, result.pending, choice) end
+  if choice then apply_choice(force, result.pending, choice, entity) end
   return names
 end
 

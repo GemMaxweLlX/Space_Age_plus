@@ -1057,10 +1057,17 @@ steps[8800] = function()
   log("SAP-TEST INFO llk options " .. serpent.line(llk_result))
   check("llk: success offers up to two", llk_result.names and #llk_result.names >= 1 and #llk_result.names <= 2,
         serpent.line(llk_result))
-  local fail = machine("sap-logic-lab", { -80, -60 })
+  local fail, finv = machine("sap-logic-lab", { -80, -60 })
   local fail_result = remote.call("sap-core", "decipher", "player", fail, nil, 0.99)
-  check("llk: failure spends packs and gives nothing", fail_result.names == nil and fail_result.message == "sap-techtree.llk-failed",
+  check("llk: failure spends packs and gives a scrap", fail_result.names == nil and fail_result.message == "sap-techtree.llk-failed"
+        and finv.get_item_count("sap-data-scrap") == 1 and finv.get_item_count("automation-science-pack") == 0,
         serpent.line(fail_result))
+  -- Неопознанная карта: технологии любой категории.
+  local unknown, uinv = machine("sap-decipherer", { -90, -70 })
+  uinv.insert({ name = "sap-data-card-unknown", count = 1 })
+  local unknown_result = remote.call("sap-core", "decipher", "player", unknown, nil)
+  check("decipher: unidentified card offers technologies", unknown_result.names and #unknown_result.names > 0,
+        serpent.line(unknown_result))
   check("llk: no alien technologies offered", not (llk_result.names and string.find(table.concat(llk_result.names, ","), "sap%-alien")))
   local _ = linv
 end

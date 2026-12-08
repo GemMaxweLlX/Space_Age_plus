@@ -105,6 +105,10 @@ jobs:
         if: steps.access.outputs.ok == 'true'
         run: FACTORIO=~/factorio MODE=${{ matrix.mode }} tools/run-tests.sh
 
+      - name: Ошибки Lua из лога
+        if: failure() && steps.access.outputs.ok == 'true'
+        run: grep -n -A15 "Error while running\|non-recoverable\|stack traceback" ~/factorio/factorio-current.log | head -80 || true
+
       - name: Лог Factorio
         if: failure() && steps.access.outputs.ok == 'true'
         uses: actions/upload-artifact@v4
