@@ -87,16 +87,23 @@ PY
     server=$!
     saved=""
     for _ in $(seq 180); do
+      # Сохранение по команде мода на Linux идёт в фоне (non-blocking) и заканчивается
+      # строкой «Saving finished»; блокирующее пишет «Saving progress: 100».
       if grep -q "SAP-TEST INFO server save requested" "$LOG" 2>/dev/null \
-         && grep -q "Saving progress: 100" "$LOG" 2>/dev/null; then saved=1; break; fi
+         && grep -q "Saving finished\|Saving progress: 100" "$LOG" 2>/dev/null \
+         && [ -f "$FACTORIO/saves/sap-saveload.zip" ]; then saved=1; break; fi
       kill -0 "$server" 2>/dev/null || break
       sleep 1
     done
     kill "$server" 2>/dev/null || true
     wait "$server" 2>/dev/null || true
     rm -f "$settings"
-    [ -n "$saved" ] && [ -f "$FACTORIO/saves/sap-saveload.zip" ] \
-      || { echo "SAP-TEST FAIL saveload: server did not save at tick 2000"; exit 1; }
+    if [ -z "$saved" ] || [ ! -f "$FACTORIO/saves/sap-saveload.zip" ]; then
+      echo "SAP-TEST FAIL saveload: server did not save at tick 2000"
+      grep -n "SAP-TEST INFO\|[Ss]aving\|Quitting\|Error" "$LOG" | tail -30 || true
+      ls -la "$FACTORIO/saves" || true
+      exit 1
+    fi
     cp "$FACTORIO/saves/sap-saveload.zip" "$SAVE"
     grep -h "SAP-TEST FAIL\|Error" "$LOG" | sed 's/^/before save: /' || true
     # Проверки до сохранения тоже считаются: их провал роняет весь прогон.

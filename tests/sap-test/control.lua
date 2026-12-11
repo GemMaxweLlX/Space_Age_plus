@@ -1986,6 +1986,10 @@ local saved_on_server = false
 script.on_event(defines.events.on_tick, function(event)
   if saved_on_server then return end
   local t = event.tick - (storage.t0 or 0)
+  if t == SAVE_TICK then
+    log("SAP-TEST INFO tick " .. SAVE_TICK .. ": saveload_mode " .. tostring(saveload_mode)
+        .. ", multiplayer " .. tostring(game.is_multiplayer()))
+  end
   if saveload_mode and t == SAVE_TICK and game.is_multiplayer() then
     saved_on_server = true
     game.server_save("sap-saveload")
