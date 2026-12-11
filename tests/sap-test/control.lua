@@ -1972,8 +1972,22 @@ script.on_init(function()
   log("SAP-TEST INFO test mod started at tick " .. game.tick)
 end)
 
+-- MODE=saveload: сервер сам сохраняет игру ровно на тике SAVE_TICK, а не когда его остановят
+-- по таймеру. Иначе тик сохранения зависит от скорости машины CI, и одни и те же проверки
+-- попадают то до сохранения, то после него. После сохранения сервер больше шагов не делает:
+-- флаг живёт только в этом процессе (не в storage) и после загрузки снова false.
+local SAVE_TICK = 2000
+local saved_on_server = false
+
 script.on_event(defines.events.on_tick, function(event)
+  if saved_on_server then return end
   local t = event.tick - (storage.t0 or 0)
+  if t == SAVE_TICK and game.is_multiplayer() and script.test_arg ~= "player" then
+    saved_on_server = true
+    game.server_save("sap-saveload")
+    log("SAP-TEST INFO server save requested at tick " .. event.tick)
+    return
+  end
   if script.test_arg ~= "player" and t > 50 and t % 30 == 0 then
     local ok, err = pcall(try_launch)
     if not ok then check("launch", false, err) end
