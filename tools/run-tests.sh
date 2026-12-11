@@ -4,8 +4,8 @@
 #   FACTORIO — папка распакованного headless-сервера (в ней bin/x64/factorio и data/).
 #   MODE:
 #     fresh     (по умолчанию) — новая карта с модами;
-#     saveload  — игра сохраняется на тике 2000, затем сохранение загружается и все
-#                 оставшиеся проверки идут уже после загрузки;
+#     saveload  — сервер сохраняет игру ровно на тике 2000 (game.server_save в тестовом моде),
+#                 затем сохранение загружается и все оставшиеся проверки идут уже после загрузки;
 #     migration — карта создаётся без модов Space Age+, затем моды добавляются
 #                 (проверка on_configuration_changed — как у игрока с существующим сохранением);
 #     player    — игра с настоящим игроком без экрана (--test-save): окна, кислород, лифт.
@@ -36,7 +36,7 @@ fi
 mkdir -p "$FACTORIO/mods" "$FACTORIO/mods-off"
 rm -f "$FACTORIO/mods/mod-settings.dat" "$FACTORIO"/mods/space-age-plus-*.zip "$FACTORIO"/mods/sap-test_*.zip "$SAVE"
 rm -f "$FACTORIO"/mods/informatron_*.zip
-rm -f "$FACTORIO"/mods-off/*.zip "$FACTORIO"/saves/_autosave-sap-saveload.zip
+rm -f "$FACTORIO"/mods-off/*.zip "$FACTORIO"/saves/_autosave-sap-saveload.zip "$FACTORIO"/saves/sap-saveload.zip
 tmp=$(mktemp -d); cp -r tests/sap-test "$tmp/sap-test_0.1.0"
 (cd "$tmp" && zip -qr sap-test_0.1.0.zip sap-test_0.1.0)
 
@@ -69,8 +69,8 @@ PY
     install_mods
     ;;
   saveload)
-    # Настоящий сервер без паузы играет ~45 секунд (≈2700 тиков) и при остановке сохраняет
-    # карту в тот же файл; затем тесты продолжаются уже из этого сохранения.
+    # Настоящий сервер без паузы играет до тика 2000; там тестовый мод сам сохраняет карту
+    # (saves/sap-saveload.zip), сервер останавливаем, и тесты продолжаются из этого сохранения.
     install_mods
     "$BIN" --create "$SAVE" >/dev/null
     settings=$(mktemp)
@@ -81,9 +81,21 @@ d.update({"name": "sap-test", "visibility": {"public": False, "lan": False},
           "require_user_verification": False, "auto_pause": False, "autosave_interval": 0})
 json.dump(d, open(sys.argv[2], "w"))
 PY
-    timeout 45 "$BIN" --start-server "$SAVE" --server-settings "$settings" --port 34197 >/dev/null 2>&1 || true
+    "$BIN" --start-server "$SAVE" --server-settings "$settings" --port 34197 >/dev/null 2>&1 &
+    server=$!
+    saved=""
+    for _ in $(seq 180); do
+      if grep -q "SAP-TEST INFO server save requested" "$LOG" 2>/dev/null \
+         && grep -q "Saving progress: 100" "$LOG" 2>/dev/null; then saved=1; break; fi
+      kill -0 "$server" 2>/dev/null || break
+      sleep 1
+    done
+    kill "$server" 2>/dev/null || true
+    wait "$server" 2>/dev/null || true
     rm -f "$settings"
-    grep -q "Saving progress: 100" "$LOG" || { echo "SAP-TEST FAIL saveload: server did not save"; exit 1; }
+    [ -n "$saved" ] && [ -f "$FACTORIO/saves/sap-saveload.zip" ] \
+      || { echo "SAP-TEST FAIL saveload: server did not save at tick 2000"; exit 1; }
+    cp "$FACTORIO/saves/sap-saveload.zip" "$SAVE"
     grep -h "SAP-TEST FAIL\|Error" "$LOG" | sed 's/^/before save: /' || true
     # Проверки до сохранения тоже считаются: их провал роняет весь прогон.
     failed_before_save=$(grep -c "SAP-TEST FAIL" "$LOG" || true)
