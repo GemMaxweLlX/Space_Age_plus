@@ -33,11 +33,13 @@ if [ -n "${PRESET:-}" ]; then
   (cd "$ptmp" && zip -qr "$OLDPWD/$core" space-age-plus-core_*)
   rm -rf "$ptmp"
 fi
-mkdir -p "$FACTORIO/mods" "$FACTORIO/mods-off"
+mkdir -p "$FACTORIO/mods" "$FACTORIO/mods-off" "$FACTORIO/saves" # game.server_save пишет в saves/
 rm -f "$FACTORIO/mods/mod-settings.dat" "$FACTORIO"/mods/space-age-plus-*.zip "$FACTORIO"/mods/sap-test_*.zip "$SAVE"
 rm -f "$FACTORIO"/mods/informatron_*.zip
 rm -f "$FACTORIO"/mods-off/*.zip "$FACTORIO"/saves/_autosave-sap-saveload.zip "$FACTORIO"/saves/sap-saveload.zip
 tmp=$(mktemp -d); cp -r tests/sap-test "$tmp/sap-test_0.1.0"
+# MODE=saveload: тестовый мод сам сохраняет игру на тике 2000 (см. saveload_mode в control.lua).
+if [ "$MODE" = saveload ]; then echo "return true" > "$tmp/sap-test_0.1.0/saveload_mode.lua"; fi
 (cd "$tmp" && zip -qr sap-test_0.1.0.zip sap-test_0.1.0)
 
 install_mods() {

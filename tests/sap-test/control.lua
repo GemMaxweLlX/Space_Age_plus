@@ -1976,13 +1976,17 @@ end)
 -- по таймеру. Иначе тик сохранения зависит от скорости машины CI, и одни и те же проверки
 -- попадают то до сохранения, то после него. После сохранения сервер больше шагов не делает:
 -- флаг живёт только в этом процессе (не в storage) и после загрузки снова false.
+-- Режим включает tools/run-tests.sh: только в MODE=saveload он кладёт в тестовый мод файл
+-- saveload_mode.lua. По game.is_multiplayer() режим не отличить: карта, которую сохранил сервер
+-- (MODE=migration), и после загрузки в --benchmark считается сетевой.
 local SAVE_TICK = 2000
+local saveload_mode = select(2, pcall(require, "saveload_mode")) == true
 local saved_on_server = false
 
 script.on_event(defines.events.on_tick, function(event)
   if saved_on_server then return end
   local t = event.tick - (storage.t0 or 0)
-  if t == SAVE_TICK and game.is_multiplayer() and script.test_arg ~= "player" then
+  if saveload_mode and t == SAVE_TICK and game.is_multiplayer() then
     saved_on_server = true
     game.server_save("sap-saveload")
     log("SAP-TEST INFO server save requested at tick " .. event.tick)
